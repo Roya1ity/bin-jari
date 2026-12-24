@@ -1,0 +1,5 @@
+.env
+dist/
+node_modules/
+shots/
+작업기록.md

@@ -1,0 +1,3 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { shape } from '../scripts/pull.mjs';
+test('API 응답을 화면 자료로 바꾼다',()=>{const r=shape([{question:{slug:'food-snacks-best-office-snack',text:'질문',status:'active'},week_start:'2026-12-20',models:[{model_id:'openai/gpt-6-luna',name:'GPT-6 Luna'}],responses:[{model_id:'openai/gpt-6-luna',status:'ok',response_text:'알레르기 표시를 확인',entities:[{name:'빈츠',slug:'빈츠'}]},{model_id:'x',status:'empty',response_text:'',entities:[]}]}],{slugs:{}});
+assert.deepEqual(r.sets[0].answers,[{ai:'ChatGPT',allergy:true,names:['빈츠']}]);assert.equal(r.slugs['빈츠'],'빈츠')});
