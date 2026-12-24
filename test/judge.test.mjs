@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { ALLERGENS, OTHER, judge, seatAll, fillEmpty, readLabel } from '../static/judge.js';
+import { ALLERGENS, OTHER, judge, seatAll, fillEmpty, readLabel, inName } from '../static/judge.js';
 const L=(contains,facility=[])=>({status:'confirmed',contains,facility});
 test('들어 있으면 못 먹음',()=>assert.equal(judge(['우유'],L(['우유','밀'])).state,'no'));
 test('같은 시설이면 확인',()=>assert.equal(judge(['땅콩'],L(['밀'],['땅콩'])).state,'ask'));
@@ -19,3 +19,7 @@ test('한 달 지난 체크는 다시 보게 한다',()=>{assert.equal(readLabel
 test('망가졌거나 모르는 이름이 있으면 버린다',()=>{for(const v of [null,{},V({contains:'밀'}),V({facility:undefined}),V({contains:['밀','모름']}),V({facility:['모름']}),V({on:'x'}),V({on:undefined})])assert.equal(readLabel(v,D),null)});
 test('모든 알레르기 x 네 가지 표시에서 잘못 풀리지 않는다',()=>{for(const a of ALLERGENS){assert.equal(judge([a],L([a])).state,'no');assert.equal(judge([a],L([],[a])).state,'ask');assert.equal(judge([a],L([],null)).state,'ask');assert.equal(judge([a],null).state,'ask');assert.equal(judge([a],L([],[])).state,'look')}});
 test('그 밖은 시설 문구가 없어도 그 까닭으로 알린다',()=>assert.equal(judge([OTHER],L(['밀'],null)).reason,'other'));
+test('이름에 땅콩이 있으면 포장을 보기 전에도 못 먹음',()=>{const r=judge(['땅콩','호두'],null,'오징어땅콩');assert.deepEqual([r.state,r.why,r.reason],['no',['땅콩'],'name']);assert.equal(judge(['우유'],null,'오징어땅콩').state,'ask')});
+test('이름에 있으면 체크에서 빠뜨려도 풀리지 않는다',()=>assert.equal(judge(['땅콩'],L([]),'오징어땅콩').state,'no'));
+test('○○맛은 이름만으로 단정하지 않되 괜찮다고도 하지 않는다',()=>{assert.deepEqual(inName('마가렛트 호두과자맛'),[]);assert.equal(judge(['호두'],null,'마가렛트 호두과자맛').state,'ask')});
+test('대신 놓을 과자도 이름을 본다',()=>assert.deepEqual(fillEmpty([['새우']],{name:'가',label:null},[{name:'새우깡',label:L([])}]).left,[0]));

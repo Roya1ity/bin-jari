@@ -1,39 +1,51 @@
-// GenRank.com API를 한 번 읽어(질문 셋을 한 요청으로) data/answers.json을 바꾼다.
-import { readFileSync, writeFileSync } from 'node:fs';
+// GenRank.com API에서 과자 질문의 주마다 나온 답을 받아 data/weeks.json에 쌓는다. 이미 받은 주는 다시 부르지 않는다.
+//   GET /runs?language=ko                                   어느 주가 측정됐는지
+//   GET /categories/products-food-snacks/questions          과자 질문 목록(끝난 질문 포함)
+//   GET /questions/{slug}/results?language=ko&week={주}     그 주 AI 답 원문과 답에 나온 이름
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-export const QUESTIONS = [
-  { id: 'office', label: '사무실 간식', slug: 'food-snacks-best-office-snack' },
-  { id: 'value', label: '가성비 과자', slug: 'snacks-offer-value-money-ko' },
-  { id: 'kids', label: '아이들 간식', slug: 'food-snacks-best-child-snack' },
-];
+export const FIRST_WEEK = '2026-10-25';
 const AI = [[/naver-ai-mode/i, '네이버 AI탭'], [/naver-ai-overview/i, '네이버 AI 브리핑'], [/gpt|openai/i, 'ChatGPT'], [/claude/i, 'Claude'], [/gemini/i, 'Gemini'], [/ai-overview/i, '구글 AI 개요'], [/google-ai-mode/i, '구글 AI 모드'], [/copilot/i, 'Copilot']];
-const nameOf = (m, id) => { for (const [re, n] of AI) if (re.test(`${id} ${m?.name}`)) return n; return m?.name || id; };
-export function shape(results, previous) {
-  const slugs = { ...previous.slugs };
-  const sets = results.map((r, i) => {
-    const q = QUESTIONS.find(x => x.slug === r.question.slug) || QUESTIONS[i];
-    return { id: q.id, label: q.label, question: r.question.text, path: 'q/' + q.slug, week: r.week_start, ended: r.question.status === 'retired',
-      answers: r.responses.filter(a => a.status === 'ok' && a.response_text).map(a => {
-        for (const e of a.entities) slugs[e.name] = e.slug;
-        return { ai: nameOf(r.models.find(m => m.model_id === a.model_id), a.model_id), allergy: /알레르기|알러지/.test(a.response_text), names: a.entities.map(e => e.name) };
-      }) };
+export const aiName = id => AI.find(([re]) => re.test(id))?.[1] || id;
+// 답에 딸려 온 광고 주소 줄은 AI가 한 말이 아니라서 빼고 센다
+export const words = t => t.replace(/https?:\S+/g, '').split('\n').filter(l => !/ibp=oshop/.test(l)).join('\n');
+export const WORDS = { allergy: /알레르기|알러지/, crisp: /바삭/, calorie: /칼로리|kcal/i, single: /개별\s?포장|낱개/ };
+export function shape(r, slugs) {
+  return r.responses.filter(a => a.status === 'ok' && a.response_text).map(a => {
+    for (const e of a.entities) slugs[e.name] = e.slug;
+    const t = words(a.response_text), has = Object.keys(WORDS).filter(k => WORDS[k].test(t));
+    const said = has.includes('allergy') ? t.match(/[^.\n]*(알레르기|알러지)[^.\n]*/)[0].replace(/[*|#]/g, '').trim().slice(0, 140) : undefined;
+    return { week: r.week_start, q: r.question.slug, ai: aiName(a.model_id), has, said, names: [...new Set(a.entities.map(e => e.name))] };
   });
-  return { origin: 'api', sets, slugs };
 }
+const wait = ms => new Promise(r => setTimeout(r, ms));
 async function get(path) {
   const key = process.env.GENRANK_API_KEY;
   if (!key) throw new Error('GENRANK_API_KEY가 없습니다. .env.example을 보세요.');
-  const r = await fetch('https://www.genrank.com/api/v2' + path, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(20000) });
-  if (!r.ok) throw new Error(`GenRank.com ${r.status}: ${(await r.text()).slice(0, 200)}`);
-  return r.json();
+  for (let n = 0; ; n++) {
+    const r = await fetch('https://www.genrank.com/api/v2' + path, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(20000) });
+    if (r.status === 429 && n < 2) { await wait(61000); continue; } // 1분 횟수를 넘으면 다음 1분까지 쉰다
+    if (r.status === 404) return null; // 그 주에 묻지 않은 질문
+    if (!r.ok) throw new Error(`GenRank.com ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    return r.json();
+  }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const file = new URL('../data/answers.json', import.meta.url), old = JSON.parse(readFileSync(file, 'utf8'));
-  const all = [];
-  const got = await get(`/questions/results?slugs=${QUESTIONS.map(q => q.slug).join(',')}&language=ko`);
-  for (const q of QUESTIONS) { const r = got.results.find(x => x.question.slug === q.slug); if (!r) throw new Error(`${q.slug} 결과가 오지 않아 지난 자료를 그대로 둡니다.`); all.push(r); }
-  const next = shape(all, old);
-  if (next.sets.some(s => !s.answers.length)) throw new Error('답이 빈 질문이 있어 지난 자료를 그대로 둡니다.');
-  writeFileSync(file, JSON.stringify(next, null, 1));
-  console.log('받은 측정 주:', next.sets.map(s => s.week).join(', '));
+  const file = new URL('../data/weeks.json', import.meta.url);
+  const d = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { weeks: [], questions: [], slugs: {}, answers: [] };
+  // /runs는 최근 몇 주만 준다. 첫 주부터 가장 새 주까지 이레 간격으로 묻는다.
+  const last = (await get('/runs?language=ko')).runs.filter(r => r.scope === 'national' && r.status === 'completed').map(r => r.week_start).sort().at(-1);
+  const weeks = []; for (let t = Date.parse(FIRST_WEEK); t <= Date.parse(last); t += 7 * 864e5) weeks.push(new Date(t).toISOString().slice(0, 10));
+  const qs = (await get('/categories/products-food-snacks/questions?language=ko')); const list = qs.questions || qs.results;
+  for (const week of weeks) {
+    if (d.weeks.includes(week)) continue;
+    const got = [];
+    for (const q of list) { const r = await get(`/questions/${q.slug}/results?language=ko&week=${week}`); if (r?.week_start === week) got.push(...shape(r, d.slugs)); await wait(1050); }
+    if (!got.length) throw new Error(`${week} 답이 비어 있어 지난 자료를 그대로 둡니다.`);
+    d.answers.push(...got); d.weeks.push(week); d.weeks.sort(); d.answers.sort((a, b) => a.week.localeCompare(b.week) || a.q.localeCompare(b.q));
+    console.log(week, got.length + '편');
+  }
+  d.questions = list.map(q => ({ slug: q.slug, text: q.text || q.question, ended: q.status === 'retired' })).filter(q => d.answers.some(a => a.q === q.slug));
+  writeFileSync(file, JSON.stringify(d).replace(/\{"week"/g, '\n$&'));
+  console.log('주', d.weeks.length, '· 질문', d.questions.length, '· 답', d.answers.length);
 }

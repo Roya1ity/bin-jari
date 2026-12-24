@@ -2,8 +2,13 @@
 export const ALLERGENS = ['알류','우유','밀','대두','땅콩','호두','잣','메밀','새우','게','오징어','조개류','고등어','돼지고기','쇠고기','닭고기','복숭아','토마토','아황산류'];
 // 표시 의무 19가지 밖(아몬드 · 캐슈넛 · 참깨 등). 포장에 안 적힐 수 있어 늘 직접 보게 한다.
 export const OTHER = '그 밖';
-export function judge(allergies, label) {
+// 과자 이름에 그대로 적힌 재료. 「○○맛」은 향만 넣은 것일 수 있어 단정하지 않고 포장 확인으로 둔다.
+const NAMED = [[/땅콩|피넛/, '땅콩'], [/호두/, '호두'], [/새우/, '새우'], [/오징어/, '오징어'], [/꽃게/, '게'], [/메밀/, '메밀']];
+export const inName = name => /맛/.test(name) ? [] : NAMED.filter(([re]) => re.test(name)).map(([, a]) => a);
+export function judge(allergies, label, name = '') {
   if (!allergies.length) return { state: 'ok', why: [] };
+  const named = allergies.filter(a => inName(name).includes(a));
+  if (named.length) return { state: 'no', why: named, reason: 'name' };
   // 알레르기가 있는 자리는 표시에 없더라도 'ok'가 아니라 'look'(포장을 보고 주기)이 가장 좋은 결과다
   if (!label || label.status !== 'confirmed') return { state: 'ask', why: [], reason: 'nolabel' };
   const hit = allergies.filter(a => label.contains.includes(a));
@@ -14,20 +19,20 @@ export function judge(allergies, label) {
   if (near.length) return { state: 'ask', why: near, reason: 'facility' };
   return { state: 'look', why: [] };
 }
-export function seatAll(room, label) {
-  const seats = room.map(a => judge(a, label));
+export function seatAll(room, label, name = '') {
+  const seats = room.map(a => judge(a, label, name));
   const count = s => seats.filter(x => x.state === s).length;
   return { seats, ok: count('ok'), no: count('no'), ask: count('ask'), look: count('look') };
 }
 // 처음 고른 과자를 못 받는 자리마다 대신 놓을 과자를 찾는다. 되도록 적은 가짓수로.
 export function fillEmpty(room, first, snacks) {
-  let left = room.map((a, i) => i).filter(i => judge(room[i], first.label).state !== 'ok' && judge(room[i], first.label).state !== 'look');
+  let left = room.map((a, i) => i).filter(i => ['no', 'ask'].includes(judge(room[i], first.label, first.name).state));
   const picks = [];
   while (left.length) {
     let best = null;
     for (const s of snacks) {
       if (s.name === first.name) continue;
-      const got = left.filter(i => judge(room[i], s.label).state === 'look');
+      const got = left.filter(i => judge(room[i], s.label, s.name).state === 'look');
       if (got.length && (!best || got.length > best.got.length)) best = { snack: s, got };
     }
     if (!best) break;
