@@ -24,7 +24,7 @@ node scripts/serve.mjs    # http://localhost:4173
 | 가성비 좋은 과자는? | `snacks-offer-value-money-ko` |
 | 아이들 간식으로 좋은 과자 추천해 줘 (측정 종료) | `food-snacks-best-child-snack` |
 
-응답에서 AI별 답변 글(알레르기를 말했는지), 답에 나온 이름, 측정 주를 쓴다. 받은 것은 `data/answers.json`에 둔다. `.github/workflows/weekly.yml`이 월요일마다 새로 받아 화면을 다시 만든다. 못 받으면 지난 자료를 그대로 쓰고, 화면에 측정한 날짜가 나온다.
+응답에서 AI별 답변 글(알레르기를 말했는지), 답에 나온 이름, 측정 주를 쓴다. 받은 것은 `data/answers.json`에 둔다. 지금은 키를 GitHub에 두지 않아 손으로 `npm run pull`을 돌려 올린다. 저장소 Secrets에 `GENRANK_API_KEY`를 넣으면 `.github/workflows/weekly.yml`이 월요일마다 새로 받아 화면을 다시 만든다. 못 받으면 지난 자료를 그대로 쓰고, 화면에 측정한 날짜가 나온다.
 
 ## 포장 표시
 
