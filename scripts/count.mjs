@@ -1,4 +1,5 @@
 // data/weeks.json(9주 치 AI 답)에서 화면에 나오는 숫자를 모두 센다. 화면 코드에는 숫자를 적지 않는다.
+import { inName } from '../static/judge.js';
 export const SETS = [
   { id: 'office', label: '사무실 간식', q: 'food-snacks-best-office-snack' },
   { id: 'value', label: '가성비', q: 'snacks-offer-value-money-ko' },
@@ -23,11 +24,16 @@ export function count(d, names) {
   const snacks = [...by].map(([name, calls]) => ({ name, slug: slugs[name], calls, total: of(name).length, said: said(of(name)), fresh: !before.has(name) && calls.some(c => sets.find(s => s.id === c.set).week === week) }))
     .sort((a, b) => b.calls.length - a.calls.length || b.total - a.total);
   const has = k => answers.filter(a => a.has.includes(k)).length;
+  const tally = (l, key) => [...new Set(l.map(key))].map(k => { const m = l.filter(a => key(a) === k); return { key: k, total: m.length, said: said(m), crisp: m.filter(a => a.has.includes('crisp')).length }; }).sort((a, b) => b.said / b.total - a.said / a.total || b.total - a.total || a.key.localeCompare(b.key));
+  const top = l => { const m = new Map(); for (const n of l.flatMap(a => a.names)) m.set(n, (m.get(n) || 0) + 1); return [...m].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name, n]) => ({ name, n })); };
+  // 이름에 알레르기 재료(새우, 땅콩, 오징어 등)가 그대로 적힌 과자를 꺼낸 답
+  const named = answers.filter(a => a.names.some(n => inName(n).length));
   const next = new Date(Date.parse(week) + 7 * 864e5).toISOString().slice(0, 10);
   return {
     week, first: d.weeks[0], weeks: d.weeks.length, next, sets, snacks,
     total: answers.length, dots: answers.map(a => a.has.includes('allergy')), words: { crisp: has('crisp'), calorie: has('calorie'), single: has('single'), allergy: has('allergy') },
-    questions: d.questions.map(q => { const l = answers.filter(a => a.q === q.slug); return { ...q, total: l.length, said: said(l) }; }).sort((a, b) => b.said / b.total - a.said / a.total),
+    questions: d.questions.map(q => { const l = answers.filter(a => a.q === q.slug); return { ...q, total: l.length, said: said(l), ais: tally(l, a => a.ai), top: top(l).slice(0, 10), weeks: [...new Set(l.map(a => a.week))].sort(), quotes: l.filter(a => a.said).map(({ week, ai, said }) => ({ week, ai, said })) }; }).sort((a, b) => b.said / b.total - a.said / a.total),
+    ais: tally(answers, a => a.ai), named: { total: named.length, said: said(named), top: top(named).filter(x => inName(x.name).length).slice(0, 5).map(x => ({ ...x, said: said(of(x.name)), what: inName(x.name) })) },
     hero: { name: HERO, total: of(HERO).length, said: said(of(HERO)), quotes: of(HERO).filter(a => a.said).map(a => ({ week: a.week, ai: a.ai, said: a.said, q: a.q })) },
   };
 }

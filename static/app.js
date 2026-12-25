@@ -1,12 +1,13 @@
 import { ALLERGENS, OTHER, inName, judge, seatAll, fillEmpty, readLabel } from './judge.js';
+import { load } from './load.js';
 const $ = id => document.getElementById(id);
 const hero = { ...JSON.parse($('hero').textContent), label: null };
 let snacks = [hero], sets = [], info = null;
 const KEY = 'binjari-room', BACK = 'binjari-back', PLAN = 'binjari-plan';
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const sample = () => { const r = Array.from({ length: 20 }, () => []); r[6] = ['우유']; r[13] = ['알류']; r[16] = ['땅콩', '호두']; return r; };
-const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(v) && v.length && v.every(Array.isArray)) return v.slice(0, 35).map(a => a.filter(x => x === OTHER || ALLERGENS.includes(x))); } catch {} return null; };
-let saved = load(), room = saved || sample(), setId = '', others = [], editing = 0, all = false;
+const loadRoom = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(v) && v.length && v.every(Array.isArray)) return v.slice(0, 35).map(a => a.filter(x => x === OTHER || ALLERGENS.includes(x))); } catch {} return null; };
+let saved = loadRoom(), room = saved || sample(), setId = '', others = [], editing = 0, all = false;
 const wanted = new URLSearchParams(location.search).get('snack');
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 let backs = {}; try { backs = JSON.parse(localStorage.getItem(BACK)) || {}; } catch {}
@@ -124,26 +125,18 @@ function drawPicks() {
     return b;
   }), ...(mine.length > 6 ? [btn(all ? '줄이기' : `나머지 ${mine.length - 6}개 보기`, () => { all = !all; drawPicks(); })] : []));
 }
-// 과자 자료를 받는다. 늦으면 늦다고, 못 받으면 못 받았다고 알리고 그동안 반 자리는 그대로 쓸 수 있게 둔다.
-const SLOW = '과자 자료를 받는 데 4초가 넘었습니다. 기다리는 동안 반 자리와 오징어땅콩은 그대로 쓸 수 있습니다.';
-const FAIL = '과자 자료를 받지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요. 저장한 반은 그대로 있습니다.';
+// 자료 받기는 load.js. 늦음, 실패, 빈 자료를 알리는 글도 거기 있다.
 let asking = null;
 async function loadData() {
   asking?.abort(); const ask = asking = new AbortController();
-  say('과자 자료를 받고 있습니다.');
-  const slow = setTimeout(() => say(SLOW, true), 4000), stop = setTimeout(() => ask.abort(), 15000);
-  try {
-    const r = await fetch('./data.json', { signal: ask.signal }); if (!r.ok) throw new Error(r.status);
-    const d = await r.json(); if (ask !== asking) return;
-    if (!Array.isArray(d.snacks) || !d.snacks.length) { say('이번 측정에는 과자 이름이 없습니다. 지난 측정은 GenRank.com에서 볼 수 있습니다.', true); return; }
-    snacks = d.snacks.map(s => s.name === hero.name ? Object.assign(hero, s) : withBack(s)); sets = d.sets; info = d;
-    setId = saved ? 'new' : sets[0].id;
-    const name = wanted || plan?.snack, found = snacks.find(s => s.name === name);
-    if (wanted && !found) $('roomnote').textContent = `「${wanted}」은 이번 목록에 없어 ${hero.name}으로 보여 드립니다.`;
-    if (found && found !== current) { halt(); current = found; passed = !!saved && !wanted; draw(); } else drawPicks();
-    if (saved) hello();
-  } catch { if (ask === asking) say(FAIL, true); }
-  finally { clearTimeout(slow); clearTimeout(stop); }
+  const d = await load('./data.json', (text, retry) => { if (ask === asking) say(text, retry); }, { ask });
+  if (!d || ask !== asking) return;
+  snacks = d.snacks.map(s => s.name === hero.name ? Object.assign(hero, s) : withBack(s)); sets = d.sets; info = d;
+  setId = saved ? 'new' : sets[0].id;
+  const name = wanted || plan?.snack, found = snacks.find(s => s.name === name);
+  if (wanted && !found) $('roomnote').textContent = `「${wanted}」은 이번 목록에 없어 ${hero.name}으로 보여 드립니다.`;
+  if (found && found !== current) { halt(); current = found; passed = !!saved && !wanted; draw(); } else drawPicks();
+  if (saved) hello();
 }
 // 다시 온 사람에게는 저장한 반과 새로 나온 과자를 먼저 보여 준다
 function hello() {
