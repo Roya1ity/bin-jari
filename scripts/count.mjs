@@ -26,7 +26,7 @@ export function count(d, names) {
   const next = new Date(Date.parse(week) + 7 * 864e5).toISOString().slice(0, 10);
   return {
     week, first: d.weeks[0], weeks: d.weeks.length, next, sets, snacks,
-    total: answers.length, words: { crisp: has('crisp'), calorie: has('calorie'), single: has('single'), allergy: has('allergy') },
+    total: answers.length, dots: answers.map(a => a.has.includes('allergy')), words: { crisp: has('crisp'), calorie: has('calorie'), single: has('single'), allergy: has('allergy') },
     questions: d.questions.map(q => { const l = answers.filter(a => a.q === q.slug); return { ...q, total: l.length, said: said(l) }; }).sort((a, b) => b.said / b.total - a.said / a.total),
     hero: { name: HERO, total: of(HERO).length, said: said(of(HERO)), quotes: of(HERO).filter(a => a.said).map(a => ({ week: a.week, ai: a.ai, said: a.said, q: a.q })) },
   };

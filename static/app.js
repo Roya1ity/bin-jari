@@ -22,14 +22,13 @@ let current = hero, passed = false, run = 0;
 const an = a => ({ 알류: '알류(달걀)', 조개류: '조개류(굴 · 전복 · 홍합)', [OTHER]: '그 밖(아몬드 · 캐슈넛 · 참깨 등)' })[a] || a;
 const save = () => { saved = room; try { localStorage.setItem(KEY, JSON.stringify(room)); } catch { $('roomnote').textContent = '이 브라우저는 저장을 막아 두어서 창을 닫으면 지워집니다.'; } };
 const saveBack = (s, label) => { s.label = label; if (label) backs[s.name] = { contains: label.contains, facility: label.facility, on: label.on }; else delete backs[s.name]; try { localStorage.setItem(BACK, JSON.stringify(backs)); } catch {} };
-const color = s => { let h = 7; for (const c of s.name) h = (h * 31 + c.codePointAt(0)) % 997; return ['#7a3b2e', '#2f5d8a', '#b8860b', '#3f6b45', '#8a3a5a', '#4a4a4a'][h % 6]; };
-const pack = s => { const p = el('i', { className: 'pack', ariaHidden: 'true' }); p.style.setProperty('--c', color(s)); return p; };
 const places = () => room.map(a => { for (const s of [current, ...others]) { const j = jd(s, a); if (j.state === 'ok' || j.state === 'look') return { snack: s, ...j }; } return { snack: null, ...jd(current, a) }; });
 
 function desk(i, p) {
   const a = room[i], word = !p ? '아직 안 돌림' : p.state === 'look' ? `${p.snack.name}, 표시에 없음, 포장 보고 주기` : p.snack ? (p.snack === current ? '받음' : `${p.snack.name} 받음`) : p.state === 'no' ? '못 먹음' : '포장 확인';
   const b = el('button', { type: 'button', className: `desk ${p ? p.state : 'wait'}`, ariaLabel: `${i + 1}번 자리, ${a.length ? a.join(', ') + ' 알레르기' : '알레르기 없음'}, ${word}` });
-  b.append(p?.snack ? pack(p.snack) : el('i', { className: 'gap', textContent: !p ? '' : p.state === 'no' ? '못 먹음' : '?' }), el('span', { textContent: a.length ? a[0] + (a.length > 1 ? ` +${a.length - 1}` : '') : i + 1 }));
+  if (p?.snack && p.snack !== current) b.classList.add('other');
+  b.append(el('span', { textContent: a.length ? a[0] + (a.length > 1 ? `+${a.length - 1}` : '') : i + 1 }), ...(p && !p.snack ? [el('b', { ariaHidden: 'true', textContent: p.state === 'no' ? '✕' : '?' })] : []));
   b.onclick = () => openKid(i);
   return el('li', {}, b);
 }
@@ -38,39 +37,38 @@ function drawDesks() {
   $('size').textContent = `${room.length}명`;
   $('desks').replaceChildren(...room.map((_, i) => desk(i, all[i])));
 }
-// 과자가 1번 책상부터 넘어간다. 못 먹거나 모르는 자리에서 멈췄다가, 그 자리를 비우고 다음으로 간다.
+// 과자가 1번 자리부터 넘어간다. 못 먹거나 모르는 자리에서 멈췄다가, 그 자리를 비우고 다음으로 간다.
 const nap = ms => new Promise(r => setTimeout(r, ms));
 async function pass() {
-  const me = ++run, all = places(), floor = $('desks').parentElement;
-  floor.querySelector('.fly')?.remove();
+  const me = ++run, all = places(), floor = $('desks');
   if (calm()) { passed = true; draw(); return; }
-  passed = false; draw(); $('pass').textContent = '건너뛰기'; $('board').textContent = `${current.name} 돌리는 중`;
-  const fly = pack(current); fly.classList.add('fly'); floor.append(fly);
+  passed = false; draw(); $('pass').textContent = '건너뛰기'; $('board').textContent = `${current.name}, 1번부터 돌립니다`;
+  const fly = el('i', { className: 'fly', ariaHidden: 'true' }), size = floor.children[0].offsetWidth; fly.style.cssText = `width:${size}px;height:${size}px`;
+  const lay = i => { const d = floor.children[i]; fly.style.transform = `translate(${d.offsetLeft}px,${d.offsetTop}px)`; }; lay(0); floor.parentElement.append(fly);
   const stops = all.filter(p => !p.snack).length, rest = Math.min(1100, 5000 / (stops || 1)), step = Math.min(110, 2600 / room.length);
   for (const [i, p] of all.entries()) {
-    const d = $('desks').children[i], f = floor.getBoundingClientRect(), r = d.getBoundingClientRect();
-    fly.style.transform = `translate(${r.left - f.left + r.width / 2 - fly.offsetWidth / 2}px,${r.top - f.top + 4}px)`;
+    const d = floor.children[i]; lay(i);
     await nap(step); if (me !== run) return;
     d.replaceWith(desk(i, p));
-    if (!p.snack) { $('board').textContent = `${i + 1}번에서 멈춤 · ${p.state === 'no' ? `${p.why.join(', ')} 못 먹음` : `${room[i].join(', ')} 포장을 봐야 앎`}`; $('desks').children[i].firstChild.classList.add('stop'); await nap(rest); if (me !== run) return; $('desks').children[i].firstChild.classList.remove('stop'); }
+    if (!p.snack) { $('board').replaceChildren(`${i + 1}번 ${p.why[0] || room[i][0]}`, el('br'), p.state === 'no' ? '못 먹습니다' : '포장을 봐야 압니다'); $('desks').children[i].firstChild.classList.add('stop'); await nap(rest); if (me !== run) return; floor.children[i].firstChild.classList.remove('stop'); }
   }
   fly.remove(); passed = true; draw();
 }
-const halt = () => { run++; $('desks').parentElement.querySelector('.fly')?.remove(); };
-$('pass').onclick = () => { if ($('desks').parentElement.querySelector('.fly')) { halt(); passed = true; draw(); } else pass(); };
-const why = (r, i) => r.reason === 'name' ? `${r.why.join(', ')} · 과자 이름에 적혀 있음` : r.reason === 'contains' ? `${r.why.join(', ')} 들어 있음` : r.reason === 'facility' ? `${r.why.join(', ')} 섞일 수 있음` : r.reason === 'other' ? '표시 의무가 없는 재료라 포장의 원재료를 직접 봐야 함' : r.state === 'look' ? '체크한 표시에 없음 · 포장 보고 주기' : r.reason === 'nofacility' ? '들어 있다는 표시는 없음 · 섞일 수 있는지는 모름' : '포장을 아직 체크하지 않음';
+const halt = () => { run++; document.querySelector('.fly')?.remove(); };
+$('pass').onclick = () => { if (document.querySelector('.fly')) { halt(); passed = true; draw(); } else pass(); };
+const why = (r, i) => r.reason === 'name' ? `과자 이름에 ${r.why.join(', ')}${/[가-힣]$/.test(r.why.at(-1)) && (r.why.at(-1).charCodeAt(r.why.at(-1).length - 1) - 0xac00) % 28 ? '이' : '가'} 적혀 있음` : r.reason === 'contains' ? `${r.why.join(', ')} 들어 있음` : r.reason === 'facility' ? `${r.why.join(', ')} 섞일 수 있음` : r.reason === 'other' ? '표시 의무가 없는 재료라 포장의 원재료를 직접 봐야 함' : r.state === 'look' ? '체크한 표시에 없음, 포장 보고 주기' : r.reason === 'nofacility' ? '들어 있다는 표시는 없음, 섞일 수 있는지는 모름' : '포장을 아직 체크하지 않음';
 
 const md = d => `${+d.slice(5, 7)}월 ${+d.slice(8)}일`;
 function drawResult() {
   const r = seatAll(room, current.label, current.name), box = $('result'), kids = room.filter(a => a.length).length;
-  const head = !current.label && r.ask ? `${r.no ? `${r.no}명이 못 먹습니다, ` : ''}${r.ask}명은 포장을 봐야 압니다` : r.no || r.ask ? [r.no && `${r.no}명이 못 먹습니다`, r.ask && `${r.ask}명은 확인이 필요합니다`].filter(Boolean).join(', ') : kids ? '체크한 표시에는 걸리는 것이 없습니다' : '알레르기를 넣은 자리가 없습니다';
-  box.hidden = !passed;
-  if (!passed) { $('board').textContent = `${current.name} · ${room.length}명에게 돌리기 전`; return; }
+  box.hidden = !passed; $('board').classList.toggle('long', [current, ...others].map(s => s.name).join(', ').length > 9);
+  $('work').classList.toggle('solo', !passed);
+  if (!passed) { $('board').replaceChildren(`${current.name}${ul(current.name)}`, el('br'), '반에 돌리면?'); return; }
   const rest = places().filter(p => !p.snack).length;
-  $('board').textContent = others.length ? `${[current, ...others].map(s => s.name).join(', ')} · ${rest ? `${rest}명이 아직 비어 있습니다` : '빈자리가 없습니다'}` : `${current.name} · ${r.no || r.ask ? [r.no && `${r.no}명 못 먹음`, r.ask && `${r.ask}명 확인 필요`].filter(Boolean).join(' · ') : head}`;
+  $('board').replaceChildren(others.length ? `${[current, ...others].map(s => s.name).join(', ')}` : current.name, el('br'), others.length ? (rest ? `${rest}명이 아직 비어 있습니다` : '빈자리가 없습니다') : r.no && r.ask ? `${r.no}명 못 먹고 ${r.ask}명 확인` : r.no ? `${r.no}명이 못 먹습니다` : r.ask ? `${r.ask}명 확인 필요` : kids ? '표시에는 없습니다' : '모두 받았습니다');
   const list = el('ul', { className: 'why' }, ...r.seats.flatMap((s, i) => s.state === 'ok' ? [] : [el('li', { className: s.state }, el('b', { textContent: `${i + 1}번` }), el('span', { textContent: why(s) }))]));
   const src = current.label ? el('dl', { className: 'label' }, ...[['들어 있음', current.label.contains.join(', ') || '적힌 것 없음'], ['섞일 수 있음', current.label.facility === null ? '문구를 못 찾음' : current.label.facility.join(', ') || '적힌 것 없음'], ['체크한 날', md(current.label.on)]].map(([t, d]) => el('div', {}, el('dt', { textContent: t }), el('dd', { textContent: d })))) : '';
-  const gen = current.link ? el('p', { className: 'small' }, `이 과자를 꺼낸 AI 답 ${current.total}편 중 알레르기를 말한 답 ${current.said}편. `, el('a', { href: current.link, textContent: `GenRank.com에서 ${current.name} 보기` })) : '';
+  const gen = current.link ? el('p', { className: 'small' }, ...(current === hero ? [] : [`이 과자를 꺼낸 AI 답 ${current.total}편 중 ${current.said}편만 알레르기를 말했습니다. `]), el('a', { href: current.link, textContent: `GenRank.com에서 ${current.name} 보기` })) : '';
   const act = el('div', { className: 'act' });
   if (r.no + r.ask) {
     const f = fillEmpty(room, current, confirmed());
@@ -81,8 +79,9 @@ function drawResult() {
   act.append(btn('선생님께 보낼 글 복사', copy));
   const when = el('input', { type: 'date', id: 'when', value: plan?.on >= today() ? plan.on : '', min: today() });
   act.append(el('div', { className: 'remind' }, el('label', { htmlFor: 'when', textContent: '나눠 주는 날' }), when, btn('전날 저녁 알림 받기', () => remind(when.value))));
-  box.replaceChildren(el('h2', { textContent: head }), list, act, src, gen);
+  box.replaceChildren(el('h2', { textContent: current.label ? '체크한 결과' : '걸린 자리' }), list, act, src, gen);
 }
+const ul = w => { const c = w.codePointAt(w.length - 1) - 0xac00; return c >= 0 && c < 11172 ? (c % 28 ? '을' : '를') : '을(를)'; };
 const btn = (t, f, main) => el('button', { type: 'button', textContent: t, className: main ? 'main' : '', onclick: f });
 
 function remind(v) {
@@ -106,12 +105,13 @@ async function copy(e) {
 const say = (text, retry) => $('snacks').replaceChildren(el('p', { className: 'state', role: 'status', textContent: text }), ...(retry ? [btn('다시 시도', loadData)] : []));
 function drawPicks() {
   if (!info) return;
-  const tabs = [{ id: 'new', label: '이번에 처음' }, ...sets], set = sets.find(s => s.id === setId);
+  const tabs = [{ id: 'new', label: '처음 나옴' }, ...sets], set = sets.find(s => s.id === setId);
   $('sets').replaceChildren(...tabs.map(s => { const b = btn(s.label, () => { setId = s.id; all = false; drawPicks(); }); b.ariaPressed = String(s.id === setId); return b; }));
   const late = Date.parse(today()) > Date.parse(info.next) + 3 * 864e5;
-  if (set) $('asked').replaceChildren(el('a', { href: set.url, textContent: `「${set.question}」` }), ` · ${md(set.week)} 측정${set.ended ? '으로 끝난 질문' : ''}`);
+  if (set) $('asked').replaceChildren(el('a', { href: set.url, textContent: `「${set.question}」` }), `, ${md(set.week)} 측정${set.ended ? '으로 끝난 질문' : ''}`);
   else $('asked').textContent = `지난 ${info.weeks - 1}주에는 없다가 ${md(info.week)} 측정에서 처음 나온 과자`;
-  if (late) $('asked').append(`. ${md(info.next)} 뒤 자료를 아직 받지 못해 지난 자료를 보여 드립니다.`);
+  $('asked').append('. 오른쪽은 ' + info.weeks + '주 동안 이 과자가 나온 답과 그중 알레르기를 말한 답입니다.');
+  if (late) $('asked').append(` ${md(info.next)} 뒤 자료를 아직 받지 못해 지난 자료를 보여 드립니다.`);
   const calls = s => s.calls.filter(c => !set || c.set === setId).length;
   const mine = snacks.filter(s => set ? calls(s) : s.fresh).map(s => { const r = seatAll(room, s.label, s.name); return { s, r, known: !!s.label }; })
     .sort((a, b) => b.known - a.known || (a.known ? a.r.no - b.r.no || a.r.ask - b.r.ask : 0) || calls(b.s) - calls(a.s));
@@ -119,7 +119,7 @@ function drawPicks() {
   const shown = all ? mine : mine.slice(0, 6);
   if (!shown.some(x => x.s === current)) { const c = mine.find(x => x.s === current); if (c) shown.splice(-1, 1, c); }
   $('snacks').replaceChildren(...shown.map(({ s, r, known }) => {
-    const b = el('button', { type: 'button', className: 'snack', ariaPressed: String(s === current) }, pack(s), el('b', { textContent: s.name }), el('span', { textContent: known ? `못 먹음 ${r.no} · 확인 ${r.ask}` : inName(s.name).length ? `이름에 ${inName(s.name).join(', ')}` : `답 ${s.total}편 중 알레르기 ${s.said}` }));
+    const b = el('button', { type: 'button', className: 'snack', ariaPressed: String(s === current) }, el('b', { textContent: s.name }), el('span', { textContent: known ? `못 먹음 ${r.no}, 확인 ${r.ask}` : inName(s.name).length ? `이름에 ${inName(s.name).join(', ')}` : `${s.total}편 중 ${s.said}편` }));
     b.onclick = () => { current = s; others = []; savePlan({ snack: s.name }); if ($('board').getBoundingClientRect().top < 0 || innerWidth <= 820) $('board').scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' }); pass(); };
     return b;
   }), ...(mine.length > 6 ? [btn(all ? '줄이기' : `나머지 ${mine.length - 6}개 보기`, () => { all = !all; drawPicks(); })] : []));
@@ -149,11 +149,8 @@ async function loadData() {
 function hello() {
   const kids = room.filter(a => a.length).length, fresh = snacks.filter(s => s.fresh).length, on = plan?.on >= today() ? plan.on : null;
   const left = on ? Math.round((Date.parse(on) - Date.parse(today())) / 864e5) : 0;
-  $('intro').className = 'intro again';
-  $('intro').replaceChildren(el('h1', { textContent: `우리 반 ${room.length}명` }), el('div', { className: 'lead' },
-    el('p', { textContent: on ? `${md(on)}에 ${current.name} 나눠 주기, ${left ? `${left}일 남음` : '오늘'}` : `알레르기가 있는 자리 ${kids}곳을 저장해 두었습니다.` }),
-    btn(`${md(info.week)}에 처음 나온 과자 ${fresh}개 보기`, () => { setId = 'new'; drawPicks(); $('pick').scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' }); }),
-    el('p', { className: 'small', textContent: `GenRank.com 다음 측정 ${md(info.next)}` })));
+  $('lead').replaceChildren(el('p', { textContent: on ? `${md(on)}에 ${current.name} 나눠 주기, ${left ? `${left}일 남았습니다` : '오늘입니다'}.` : `우리 반 ${room.length}명, 알레르기가 있는 자리 ${kids}곳을 저장해 두었습니다.` }),
+    el('p', { className: 'small' }, el('a', { href: '#pick', textContent: `${md(info.week)}에 처음 나온 과자 ${fresh}개 보기` }), `, 다음 측정은 ${md(info.next)}`));
 }
 function openKid(i) {
   editing = i; $('kidtitle').textContent = `${i + 1}번 자리의 알레르기`;
@@ -191,7 +188,7 @@ $('check').onclick = openBack;
 $('more').onclick = () => { if (room.length < 35) { room.push([]); halt(); save(); draw(); } };
 $('less').onclick = () => { if (room.length > 1 && !room.at(-1).length) { room.pop(); halt(); save(); draw(); } else if (room.length > 1) $('roomnote').textContent = '마지막 자리에 알레르기가 있어 빼지 않았습니다. 먼저 지워 주세요.'; };
 function draw() {
-  if (saved && !$('roomnote').textContent.startsWith('이 브라우저')) $('roomnote').textContent = '이 기기에 저장된 우리 반입니다. 책상을 눌러 바꾸세요.';
+  if (saved && !$('roomnote').textContent.startsWith('이 브라우저')) $('roomnote').textContent = '이 기기에 저장된 우리 반입니다. 자리를 눌러 바꾸세요.';
   $('pass').textContent = passed ? '다시 돌리기' : '과자 돌리기';
   $('pass').classList.toggle('main', !passed); $('check').classList.toggle('main', passed && !current.label);
   $('check').textContent = current.label ? '포장 다시 체크' : '포장 뒷면 체크';
