@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { parse, listen, canHear, TEXT, SAMPLE } from '../static/hear.js';
+import { parse, listen, canHear, TEXT, SAMPLE, SAMPLE_AT } from '../static/hear.js';
 const c = (t, contains, facility = []) => assert.deepEqual(parse(t), { contains, facility }, t);
 test('함유와 같은 시설을 나눈다', () => {
   c('밀 우유 대두 함유', ['우유', '밀', '대두']);
@@ -22,3 +22,8 @@ test('안 될 때 까닭을 알리고 읽은 것은 넘겨준다', () => {
   let f; assert.equal(listen({ onText() {}, onFail: t => { f = t; } }, {}), null); assert.equal(f, TEXT.none); assert.equal(canHear({}), false);
 });
 test('아무 소리도 없으면 끝없이 다시 켜지 않는다', () => { let f; listen({ onText() {}, onFail: t => { f = t; } }, { SpeechRecognition: Rec }); const r = Rec.last; for (let i = 0; i < 12; i++) r.onend(); assert.equal(f, TEXT.quiet); assert.ok(r.n < 11); });
+
+test('보기 음성의 때가 낱말마다 하나씩 차례로 있다', () => {
+  assert.equal(SAMPLE_AT.length, SAMPLE.split(' ').length);
+  assert.ok(SAMPLE_AT.every((t, i) => !i || t > SAMPLE_AT[i - 1]));
+});

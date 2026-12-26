@@ -1,6 +1,6 @@
 import { ALLERGENS, OTHER, inName, judge, seatAll, fillEmpty, readLabel } from './judge.js';
 import { load } from './load.js';
-import { TEXT, SAMPLE, parse, listen } from './hear.js';
+import { TEXT, SAMPLE, SAMPLE_AT, parse, listen } from './hear.js';
 const $ = id => document.getElementById(id);
 const hero = { ...JSON.parse($('hero').textContent), label: null };
 let snacks = [hero], sets = [], info = null;
@@ -184,12 +184,22 @@ function endEar() {
   const missed = [...new Set(room.flat())].filter(a => a !== OTHER && !got.contains.includes(a) && !got.facility.includes(a));
   openBack(got, got.contains.length + got.facility.length ? TEXT.review + (missed.length ? ` 우리 반 알레르기 가운데 ${missed.join(', ')} 소리는 못 들었습니다. 포장에 있는지 꼭 보세요.` : '') : TEXT.nothing);
 }
-function dropEar(quiet) { const e = ear; ear = null; e.stop?.(); if (e.demo) try { speechSynthesis.cancel(); } catch {} if (!quiet) draw(); }
+function dropEar(quiet) { const e = ear; ear = null; e.stop?.(); e.voice?.pause(); if (!quiet) draw(); }
+// 보기는 미리 만든 음성을 틀고, 그 말이 나오는 때에 맞춰 글자를 보탠다. 소리가 막히거나 끊기면 시계로 이어 간다.
 async function play(mine, onText) {
-  try { const u = new SpeechSynthesisUtterance(SAMPLE); u.lang = 'ko-KR'; u.rate = .9; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {}
-  let t = ''; await nap(900);
-  for (const w of SAMPLE.split(' ')) { if (ear !== mine) return; t += ` ${w}`; onText(t.trim()); await nap(620); }
-  if (ear === mine) { mine.done = true; drawEar(); }
+  const a = mine.voice = new Audio('read.mp3'); let sound = false, t0 = performance.now(), last = 0, seen = t0;
+  try { sound = await Promise.race([a.play().then(() => true), nap(2500)]) === true; } catch {}
+  if (!sound) a.pause();
+  t0 = seen = performance.now();
+  const clock = () => {
+    const now = performance.now();
+    if (sound && a.currentTime !== last) { last = a.currentTime; seen = now; }
+    if (sound && now - seen > 1500) { sound = false; a.pause(); t0 = now - last * 1000; }
+    return sound ? a.currentTime : (now - t0) / 1000;
+  };
+  let t = '';
+  for (const [i, w] of SAMPLE.split(' ').entries()) { while (ear === mine && clock() < SAMPLE_AT[i]) await nap(50); if (ear !== mine) return a.pause(); t += ` ${w}`; onText(t.trim()); }
+  await nap(700); if (ear === mine) { mine.done = true; drawEar(); }
 }
 const num = i => `${i + 1}번`;
 function drawEar() {

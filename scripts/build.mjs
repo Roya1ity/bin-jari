@@ -77,7 +77,7 @@ ${q.quotes.length ? `<h2>알레르기를 말한 문장</h2><ul class="quotes">${
 <p><a class="main" href="../../">우리 반에 과자 돌려 보기</a></p><p><a href="${Q(q.slug)}">GenRank.com에서 이 질문의 답 보기</a></p></main>` }));
 }
 if (existsSync(new URL('../static/og/', import.meta.url))) cpSync(new URL('../static/og/', import.meta.url), new URL('og/', dist), { recursive: true });
-for (const f of ['style.css', 'app.js', 'judge.js', 'load.js', 'hear.js', 'icon.svg']) copyFileSync(new URL('../static/' + f, import.meta.url), new URL(f, dist));
+for (const f of ['style.css', 'app.js', 'judge.js', 'load.js', 'hear.js', 'read.mp3', 'icon.svg']) copyFileSync(new URL('../static/' + f, import.meta.url), new URL(f, dist));
 if (existsSync(new URL('../static/og.png', import.meta.url))) copyFileSync(new URL('../static/og.png', import.meta.url), new URL('og.png', dist));
 writeFileSync(new URL('robots.txt', dist), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
 writeFileSync(new URL('sitemap.xml', dist), `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.map(p => `<url><loc>${SITE}/${encodeURI(p)}</loc></url>`).join('')}</urlset>`);

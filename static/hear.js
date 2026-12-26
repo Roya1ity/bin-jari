@@ -49,3 +49,5 @@ export function listen({ onText, onFail, onQuiet = () => {} }, w = globalThis) {
 }
 // 마이크 없이 볼 수 있는 보기. 실제 제품의 표시가 아니다.
 export const SAMPLE = '밀, 우유, 대두 함유. 알류, 땅콩을 사용한 제품과 같은 시설에서 제조하고 있습니다.';
+// read.mp3에서 낱말마다 그 말이 들리는 때(초)
+export const SAMPLE_AT = [.3, 1.5, 2.6, 3.3, 5.2, 6.7, 7.4, 8, 8.8, 9.4, 10.4, 10.9];
