@@ -2,7 +2,7 @@
 // 들은 것은 자리를 비우기만 한다. 못 들었다고 해서 없다고 하지 않고, 마지막에 사람이 포장과 견줘 본다.
 import { ALLERGENS } from './judge.js';
 export const TEXT = {
-  start: '듣고 있습니다. 「함유」라고 적힌 칸부터 천천히 읽어 주세요.',
+  start: '「밀, 우유, 대두 함유」 봉지 뒷면에 적힌 것을 이렇게 소리 내어 읽으면 됩니다.',
   privacy: '받아쓰기는 브라우저 회사(구글 · 애플 등)가 합니다. 이 사이트는 소리를 녹음하거나 저장하지 않습니다.',
   none: '이 브라우저는 받아쓰기가 안 됩니다. 포장을 보고 눌러서 체크해 주세요.',
   denied: '마이크가 꺼져 있습니다. 주소창 옆 설정에서 켜거나, 포장을 보고 눌러서 체크해 주세요.',
@@ -20,10 +20,10 @@ const SHORT = { 밀: '밀', 게: '게', 개: '게', 잣: '잣', 굴: '조개류'
 const RE = new RegExp(`${LONG.map(([p]) => `(${p})`).join('|')}|(?<![가-힣])([밀게개잣굴콩])(?=$|[^가-힣]|(?:을|를|과|와|이|가|도|은|는|하고|이랑|랑)(?![가-힣]))`, 'g');
 const find = s => [...s.matchAll(RE)].map(m => SHORT[m.at(-1)] || LONG[m.slice(1, -1).findIndex(Boolean)][1]);
 // 「밀, 우유 함유」는 들어 있음, 「땅콩을 사용한 제품과 같은 시설에서 제조」는 섞일 수 있음.
-// 받아쓰기가 「함유」를 빠뜨리기도 한다. 어느 쪽인지 모르면 들어 있음으로 둔다(엄한 쪽).
+// 받아쓰기가 「함유」를 빠뜨리거나 「합류」로 적기도 한다(폰에서 사람 목소리로 잼). 어느 쪽인지 모르면 들어 있음으로 둔다(엄한 쪽).
 export function parse(text) {
   const contains = new Set(), facility = new Set(); let from = 0, split = false;
-  for (const m of text.matchAll(/함유|[이본]\s*제품은|같은\s*(?:제조\s*|생산\s*)?(?:시설|라인|공장|공정)/g)) {
+  for (const m of text.matchAll(/함유|합류|[이본]\s*제품은|같은\s*(?:제조\s*|생산\s*)?(?:시설|라인|공장|공정)/g)) {
     for (const a of find(text.slice(from, m.index))) (/시설|라인|공장|공정/.test(m[0]) && split ? facility : contains).add(a);
     split = true;
     from = m.index + m[0].length;

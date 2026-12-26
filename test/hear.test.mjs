@@ -27,3 +27,5 @@ test('보기 음성의 때가 낱말마다 하나씩 차례로 있다', () => {
   assert.equal(SAMPLE_AT.length, SAMPLE.split(' ').length);
   assert.ok(SAMPLE_AT.every((t, i) => !i || t > SAMPLE_AT[i - 1]));
 });
+
+test('「함유」를 「합류」로 받아써도 나눈다', () => c('우유 대두 합류 땅콩을 사용한 제품과 같은 시설에서 제조', ['우유', '대두'], ['땅콩']));

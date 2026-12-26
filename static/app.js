@@ -211,9 +211,9 @@ function drawEar() {
   if (fresh.length && ear.text) ear.last = fresh; // 읽기 전부터 이름만으로 걸린 자리는 빨갛게만 두고 안내 글을 먼저 보여 준다
   const l = (ear.last || []).filter(i => seats[i]), no = seats.filter(p => p?.state === 'no').length, ask = seats.filter(p => p?.state === 'ask').length;
   $('board').classList.remove('long');
-  $('board').replaceChildren(...(ear.done ? [`${no}명 못 먹고`, el('br'), `${ask}명 확인`] : l.length ? [[...new Set(l.flatMap(i => seats[i].why))].join(', '), el('br'), `${l.map(num).join(', ')} ${seats[l[0]].state === 'no' ? '못 먹습니다' : '확인'}`] : ['포장 뒷면을', el('br'), ear.demo ? '읽고 있습니다' : '읽어 주세요']));
+  $('board').replaceChildren(...(ear.done ? [`${no}명 못 먹고`, el('br'), `${ask}명 확인`] : l.length ? [[...new Set(l.flatMap(i => seats[i].why))].join(', '), el('br'), `${l.map(num).join(', ')} ${seats[l[0]].state === 'no' ? '못 먹습니다' : '확인'}`] : ear.demo ? ['포장 뒷면을', el('br'), '읽고 있습니다'] : ['듣고 있습니다', el('br'), '읽어 주세요']));
   $('lead').hidden = true; $('heard').hidden = false; $('result').hidden = true; $('work').classList.add('solo');
-  $('heardtext').textContent = ear.text ? `「${ear.text}」` : ear.say; $('heardnote').textContent = ear.demo ? '보기 포장입니다. 실제 과자의 표시가 아닙니다.' : ear.say && ear.text ? ear.say : TEXT.privacy;
+  $('heard').classList.toggle('got', !!ear.text && !ear.say && !ear.demo); $('heardtext').textContent = ear.text ? `「${ear.text}」` : ear.say; $('heardnote').textContent = ear.demo ? '보기 포장입니다. 실제 과자의 표시가 아닙니다.' : ear.say && ear.text ? ear.say : TEXT.privacy;
   $('pass').hidden = $('check').hidden = true; $('read').classList.add('main'); $('read').textContent = ear.demo ? (ear.done ? '내 포장으로 하기' : '그만 보기') : '다 읽었습니다'; $('demo').textContent = ear.done ? '처음으로' : '그만하기'; $('demo').hidden = ear.demo && !ear.done;
 }
 // 포장 뒷면을 두 번에 나눠 본다: 「○○ 함유」, 그다음 「같은 시설에서 제조」
