@@ -1,5 +1,6 @@
 import { ALLERGENS, OTHER, inName, judge, seatAll, fillEmpty, readLabel } from './judge.js';
 import { load } from './load.js';
+import { TEXT, SAMPLE, parse, listen } from './hear.js';
 const $ = id => document.getElementById(id);
 const hero = { ...JSON.parse($('hero').textContent), label: null };
 let snacks = [hero], sets = [], info = null;
@@ -20,6 +21,9 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const jd = (s, a) => judge(a, s.label, s.name);
 const confirmed = () => snacks.filter(s => s.label);
 let current = hero, passed = false, run = 0;
+// 안 될 때 화면을 누구나 볼 수 있게 한 주소: ?try=slow, ?try=fail, ?try=empty, ?try=mic. 첫 번만 그렇게 하고 [다시 시도]부터는 진짜로 받는다.
+let trial = new URLSearchParams(location.search).get('try');
+const TRY = { slow: async (u, o) => { await nap(8000); return fetch(u, o); }, fail: async () => { throw new Error('try'); }, empty: async () => ({ ok: true, json: async () => ({ snacks: [] }) }) };
 const an = a => ({ 알류: '알류(달걀)', 조개류: '조개류(굴 · 전복 · 홍합)', [OTHER]: '그 밖(아몬드 · 캐슈넛 · 참깨 등)' })[a] || a;
 const save = () => { saved = room; try { localStorage.setItem(KEY, JSON.stringify(room)); } catch { $('roomnote').textContent = '이 브라우저는 저장을 막아 두어서 창을 닫으면 지워집니다.'; } };
 const saveBack = (s, label) => { s.label = label; if (label) backs[s.name] = { contains: label.contains, facility: label.facility, on: label.on }; else delete backs[s.name]; try { localStorage.setItem(BACK, JSON.stringify(backs)); } catch {} };
@@ -34,6 +38,7 @@ function desk(i, p) {
   return el('li', {}, b);
 }
 function drawDesks() {
+  if (ear) return;
   const all = passed ? places() : [];
   $('size').textContent = `${room.length}명`;
   $('desks').replaceChildren(...room.map((_, i) => desk(i, all[i])));
@@ -55,7 +60,7 @@ async function pass() {
   }
   fly.remove(); passed = true; draw();
 }
-const halt = () => { run++; document.querySelector('.fly')?.remove(); };
+const halt = () => { run++; if (ear) dropEar(true); document.querySelector('.fly')?.remove(); };
 $('pass').onclick = () => { if (document.querySelector('.fly')) { halt(); passed = true; draw(); } else pass(); };
 const why = (r, i) => r.reason === 'name' ? `과자 이름에 ${r.why.join(', ')}${/[가-힣]$/.test(r.why.at(-1)) && (r.why.at(-1).charCodeAt(r.why.at(-1).length - 1) - 0xac00) % 28 ? '이' : '가'} 적혀 있음` : r.reason === 'contains' ? `${r.why.join(', ')} 들어 있음` : r.reason === 'facility' ? `${r.why.join(', ')} 섞일 수 있음` : r.reason === 'other' ? '표시 의무가 없는 재료라 포장의 원재료를 직접 봐야 함' : r.state === 'look' ? '체크한 표시에 없음, 포장 보고 주기' : r.reason === 'nofacility' ? '들어 있다는 표시는 없음, 섞일 수 있는지는 모름' : '포장을 아직 체크하지 않음';
 
@@ -129,7 +134,8 @@ function drawPicks() {
 let asking = null;
 async function loadData() {
   asking?.abort(); const ask = asking = new AbortController();
-  const d = await load('./data.json', (text, retry) => { if (ask === asking) say(text, retry); }, { ask });
+  const get = TRY[trial] || fetch; if (trial !== 'mic') trial = null;
+  const d = await load('./data.json', (text, retry) => { if (ask === asking) say(text, retry); }, { ask, get });
   if (!d || ask !== asking) return;
   snacks = d.snacks.map(s => s.name === hero.name ? Object.assign(hero, s) : withBack(s)); sets = d.sets; info = d;
   setId = saved ? 'new' : sets[0].id;
@@ -155,10 +161,56 @@ $('kid').onclose = () => {
   room[editing] = v === 'clear' ? [] : [...$('allergens').querySelectorAll('input:checked')].map(x => x.value);
   others = []; halt(); save(); draw(); $('desks').children[editing]?.firstChild.focus();
 };
+// 포장 뒷면을 소리 내어 읽으면 걸리는 자리가 하나씩 빈다. 다 읽으면 들은 것을 눌러 둔 채 포장 체크를 연다.
+let ear = null;
+function startEar(demo = false) {
+  halt(); const mine = ear = { demo, text: '', off: new Set(), say: demo ? '보기 포장을 읽고 있습니다. 실제 과자의 표시가 아닙니다.' : TEXT.start };
+  const onText = t => { if (ear !== mine) return; mine.text = t; mine.say = ''; drawEar(); };
+  if (demo) play(mine, onText);
+  else {
+    const onFail = (t, got) => setTimeout(() => { if (ear === mine) miss(t, got); });
+    if (trial === 'mic') { onFail(TEXT.none); return; }
+    const h = listen({ onText, onFail, onQuiet: t => { if (ear === mine) { mine.say = t; drawEar(); } } });
+    if (!h) return;
+    mine.stop = h.stop;
+  }
+  drawEar(); $('board').scrollIntoView({ block: 'nearest' });
+}
+// 마이크를 못 쓰면 까닭을 적은 포장 체크를 바로 연다. 그때까지 들은 것은 눌러 둔다.
+function miss(text, got) { ear = null; draw(); openBack(got ? parse(got) : null, text); }
+function endEar() {
+  if (ear.demo) { const done = ear.done; dropEar(); if (done) startEar(); return; }
+  const got = parse(ear.stop()); ear = null; draw();
+  const missed = [...new Set(room.flat())].filter(a => a !== OTHER && !got.contains.includes(a) && !got.facility.includes(a));
+  openBack(got, got.contains.length + got.facility.length ? TEXT.review + (missed.length ? ` 우리 반 알레르기 가운데 ${missed.join(', ')} 소리는 못 들었습니다. 포장에 있는지 꼭 보세요.` : '') : TEXT.nothing);
+}
+function dropEar(quiet) { const e = ear; ear = null; e.stop?.(); if (e.demo) try { speechSynthesis.cancel(); } catch {} if (!quiet) draw(); }
+async function play(mine, onText) {
+  try { const u = new SpeechSynthesisUtterance(SAMPLE); u.lang = 'ko-KR'; u.rate = .9; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {}
+  let t = ''; await nap(900);
+  for (const w of SAMPLE.split(' ')) { if (ear !== mine) return; t += ` ${w}`; onText(t.trim()); await nap(620); }
+  if (ear === mine) { mine.done = true; drawEar(); }
+}
+const num = i => `${i + 1}번`;
+function drawEar() {
+  const { contains, facility } = parse(ear.text), label = { status: 'confirmed', contains, facility };
+  const seats = room.map(a => { const j = judge(a, label, ear.demo ? '' : current.name); return j.state === 'no' || j.reason === 'facility' ? { snack: null, ...j } : null; });
+  $('size').textContent = `${room.length}명`; $('desks').replaceChildren(...seats.map((p, i) => desk(i, p)));
+  const fresh = seats.flatMap((p, i) => p && !ear.off.has(i + p.state) ? [i] : []);
+  for (const i of fresh) { ear.off.add(i + seats[i].state); $('desks').children[i].firstChild.classList.add('stop'); }
+  if (fresh.length && ear.text) ear.last = fresh; // 읽기 전부터 이름만으로 걸린 자리는 빨갛게만 두고 안내 글을 먼저 보여 준다
+  const l = (ear.last || []).filter(i => seats[i]), no = seats.filter(p => p?.state === 'no').length, ask = seats.filter(p => p?.state === 'ask').length;
+  $('board').classList.remove('long');
+  $('board').replaceChildren(...(ear.done ? [`${no}명 못 먹고`, el('br'), `${ask}명 확인`] : l.length ? [[...new Set(l.flatMap(i => seats[i].why))].join(', '), el('br'), `${l.map(num).join(', ')} ${seats[l[0]].state === 'no' ? '못 먹습니다' : '확인'}`] : ['포장 뒷면을', el('br'), ear.demo ? '읽고 있습니다' : '읽어 주세요']));
+  $('lead').hidden = true; $('heard').hidden = false; $('result').hidden = true; $('work').classList.add('solo');
+  $('heardtext').textContent = ear.text ? `「${ear.text}」` : ear.say; $('heardnote').textContent = ear.demo ? '보기 포장입니다. 실제 과자의 표시가 아닙니다.' : ear.say && ear.text ? ear.say : TEXT.privacy;
+  $('pass').hidden = $('check').hidden = true; $('read').classList.add('main'); $('read').textContent = ear.demo ? (ear.done ? '내 포장으로 하기' : '그만 보기') : '다 읽었습니다'; $('demo').textContent = ear.done ? '처음으로' : '그만하기'; $('demo').hidden = ear.demo && !ear.done;
+}
 // 포장 뒷면을 두 번에 나눠 본다: 「○○ 함유」, 그다음 「같은 시설에서 제조」
 let step = 1, has = new Set(), near = new Set();
-function openBack() {
-  step = 1; has = new Set(current.label?.contains); near = new Set(current.label?.facility || []);
+function openBack(got, note = '') {
+  step = 1; has = new Set(got ? got.contains : current.label?.contains); near = new Set((got ? got.facility : current.label?.facility) || []);
+  $('backnote').textContent = note; $('backnote').hidden = !note;
   drawBack(); $('back').showModal();
 }
 function drawBack() {
@@ -177,14 +229,18 @@ function done(facility) {
   saveBack(current, { status: 'confirmed', contains: ALLERGENS.filter(a => has.has(a)), facility: facility && ALLERGENS.filter(a => facility.includes(a)), on: today() });
   others = []; savePlan({ snack: current.name }); $('back').close(); $('board').scrollIntoView({ block: 'nearest' }); $('pass').focus({ preventScroll: true }); pass();
 }
-$('check').onclick = openBack;
+$('check').onclick = () => openBack();
+$('read').onclick = () => ear ? endEar() : startEar();
+$('demo').onclick = () => ear ? dropEar() : startEar(true);
 $('more').onclick = () => { if (room.length < 35) { room.push([]); halt(); save(); draw(); } };
 $('less').onclick = () => { if (room.length > 1 && !room.at(-1).length) { room.pop(); halt(); save(); draw(); } else if (room.length > 1) $('roomnote').textContent = '마지막 자리에 알레르기가 있어 빼지 않았습니다. 먼저 지워 주세요.'; };
 function draw() {
+  if (ear) { drawPicks(); return drawEar(); }
+  $('lead').hidden = false; $('heard').hidden = true; $('read').textContent = '포장 읽어 주기'; $('demo').textContent = '읽는 모습 보기'; $('pass').hidden = $('check').hidden = $('demo').hidden = false;
   if (saved && !$('roomnote').textContent.startsWith('이 브라우저')) $('roomnote').textContent = '이 기기에 저장된 우리 반입니다. 자리를 눌러 바꾸세요.';
   $('pass').textContent = passed ? '다시 돌리기' : '과자 돌리기';
-  $('pass').classList.toggle('main', !passed); $('check').classList.toggle('main', passed && !current.label);
-  $('check').textContent = current.label ? '포장 다시 체크' : '포장 뒷면 체크';
+  $('pass').classList.toggle('main', !passed); $('read').classList.toggle('main', passed && !current.label);
+  $('check').textContent = current.label ? '눌러서 다시 체크' : '눌러서 체크';
   drawPicks(); drawDesks(); drawResult();
 }
 if (saved) passed = true;

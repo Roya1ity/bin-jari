@@ -31,9 +31,10 @@ const layout = ({ title, desc, path, body, depth = 0, app = false, og = 'og.png'
 ${app ? `<script type="application/json" id="hero">${JSON.stringify({ name: hero.name, slug: hero.slug, link: hero.link, calls: hero.calls, total: hero.total, said: hero.said }).replace(/</g, '\\u003c')}</script><script type="module" src="${r}app.js"></script>` : ''}</body></html>`;
 };
 const home = `<main id="app"><section class="stage" aria-label="우리 반 자리"><div class="wrap"><h1 id="board" aria-live="polite">${esc(hero.name)}을<br>반에 돌리면?</h1>
-<div class="lead" id="lead"><p><b>이 과자를 꺼낸 <a href="${hero.link}">AI 답 ${hero.total}편</a> 중<br>알레르기를 말한 답은 ${hero.said}편</b></p><p class="small">알레르기로 못 먹는 자리를 찾아 줍니다.</p></div>
+<div class="lead" id="lead"><p><b>이 과자를 꺼낸 <a href="${hero.link}">AI 답 ${hero.total}편</a> 중<br>알레르기를 말한 답은 ${hero.said}편</b></p><p class="small">알레르기로 못 먹는 자리를 찾아 줍니다. 포장 뒷면을 소리 내어 읽으면 폰이 듣고 그 자리를 비웁니다.</p></div>
+<div class="lead" id="heard" hidden><p id="heardtext"></p><p class="small" id="heardnote"></p></div>
 <div class="seats"><ol id="desks">${Array.from({ length: 20 }, (_, i) => `<li><button type="button" class="desk wait">${({ 6: '우유', 13: '알류', 16: '땅콩+1' })[i] || i + 1}</button></li>`).join('')}</ol></div>
-<div class="go"><button type="button" id="pass" class="main">과자 돌리기</button><button type="button" id="check">포장 뒷면 체크</button></div>
+<div class="go"><button type="button" id="pass" class="main">과자 돌리기</button><button type="button" id="read">포장 읽어 주기</button><div class="also"><button type="button" id="demo">읽는 모습 보기</button><button type="button" id="check">눌러서 체크</button></div></div>
 <div class="roomhead"><p id="roomnote">보기로 넣은 반입니다. 자리를 눌러 우리 반에 맞게 바꾸세요.</p><div class="count"><button type="button" id="less" aria-label="한 자리 빼기">−</button><b id="size">20명</b><button type="button" id="more" aria-label="한 자리 더하기">+</button></div></div>
 <noscript><p>이 화면은 자바스크립트가 켜져 있어야 과자를 돌려 볼 수 있습니다. <a href="./snack/">과자 목록</a>은 그대로 보입니다.</p></noscript></div></section>
 <div class="wrap"><div class="work solo" id="work"><div id="result" class="result" hidden></div><section class="pick" id="pick"><h2>다른 과자로 해 보기</h2><div id="sets" class="sets" role="group" aria-label="AI에게 물은 질문"></div><p id="asked" class="small"></p><div id="snacks" class="snacks"><p class="state" role="status">과자 자료를 받고 있습니다.</p></div></section></div>
@@ -46,7 +47,7 @@ ${crispest ? `<section class="found two pair"><div><h2>${esc(crispest.key)}는 �
 ` : ''}<section class="found two"><div><h2>이름에 재료가 적힌 과자도<br>${data.named.total}편 중 ${data.named.said}편뿐입니다</h2><p>새우, 땅콩, 오징어처럼 이름만 봐도 아는 과자를 꺼낸 답입니다.</p><ul class="list ask">${data.named.top.map(t => { const s = snacks.find(x => x.name === t.name); return `<li>${s ? `<a href="./snack/${encodeURIComponent(s.page)}/">${esc(t.name)}</a>` : `<b>${esc(t.name)}</b>`}<span>${t.n}편 중 <b>${t.said}편</b></span></li>`; }).join('')}</ul><p class="small"><a href="${CAT}">${span}, GenRank.com 측정</a></p></div><div><h2>${esc(hero.name)}이 나온 답에서<br>알레르기를 말한 문장</h2><ul class="quotes">${hero.quotes.map(q => `<li><p>${esc(tidy(q.said))}</p><a class="small" href="${Q(q.q)}">${esc(q.ai)}, ${day(q.week)}</a></li>`).join('')}</ul><p class="small">나머지 ${hero.total - hero.said}편에는 알레르기라는 말이 없습니다. 함께 나온 다른 과자를 두고 한 말일 수도 있습니다.</p></div></section>
 <section class="found two pair"><div><h2>무엇을 물었느냐에 따라<br>이만큼 달랐습니다</h2><p>물어볼 때 누가 먹을지, 어떤 알레르기가 있는지 같이 적으세요.</p></div><div><ul class="list ask">${asks.map(q => `<li><a href="./ask/${q.page}/">${esc(q.text)}</a><span>${q.total}편 중 <b>${q.said}편</b></span></li>`).join('')}</ul><p class="small">8편짜리 두 질문은 ${md(data.first)}에만 측정했습니다. <a href="${CAT}">${span}, GenRank.com 측정</a></p></div></section></div>
 <dialog id="kid"><form method="dialog"><h2 id="kidtitle"></h2><p class="small">이름은 받지 않습니다. 고른 내용은 이 기기에만 남습니다.</p><div id="allergens" class="allergens"></div><div class="row"><button class="main" value="ok">저장</button><button value="clear">알레르기 없음</button></div></form></dialog>
-<dialog id="back" aria-labelledby="backtitle"><h2 id="backtitle"></h2><p id="backhelp"></p><div id="backlist"></div><div class="row" id="backrow"></div></dialog></main>`;
+<dialog id="back" aria-labelledby="backtitle"><h2 id="backtitle"></h2><p id="backnote" class="note" role="status" hidden></p><p id="backhelp"></p><div id="backlist"></div><div class="row" id="backrow"></div></dialog></main>`;
 
 const dist = new URL('../dist/', import.meta.url);
 rmSync(dist, { recursive: true, force: true }); mkdirSync(dist);
@@ -76,7 +77,7 @@ ${q.quotes.length ? `<h2>알레르기를 말한 문장</h2><ul class="quotes">${
 <p><a class="main" href="../../">우리 반에 과자 돌려 보기</a></p><p><a href="${Q(q.slug)}">GenRank.com에서 이 질문의 답 보기</a></p></main>` }));
 }
 if (existsSync(new URL('../static/og/', import.meta.url))) cpSync(new URL('../static/og/', import.meta.url), new URL('og/', dist), { recursive: true });
-for (const f of ['style.css', 'app.js', 'judge.js', 'load.js', 'icon.svg']) copyFileSync(new URL('../static/' + f, import.meta.url), new URL(f, dist));
+for (const f of ['style.css', 'app.js', 'judge.js', 'load.js', 'hear.js', 'icon.svg']) copyFileSync(new URL('../static/' + f, import.meta.url), new URL(f, dist));
 if (existsSync(new URL('../static/og.png', import.meta.url))) copyFileSync(new URL('../static/og.png', import.meta.url), new URL('og.png', dist));
 writeFileSync(new URL('robots.txt', dist), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
 writeFileSync(new URL('sitemap.xml', dist), `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.map(p => `<url><loc>${SITE}/${encodeURI(p)}</loc></url>`).join('')}</urlset>`);

@@ -19,6 +19,7 @@ header{background:var(--yellow)}.read-page header{background:none}.top{display:f
 .fly{position:absolute;left:0;top:0;border-radius:50%;background:#fff;transition:transform .1s linear;pointer-events:none;z-index:1}.desk.stop{z-index:2;animation:stop .32s}
 @keyframes stop{30%{transform:scale(1.14)}60%{transform:scale(.96)}}
 .go{display:grid;grid-template-columns:1fr 1fr;gap:8px}.go button{min-height:56px;border-radius:28px;font-size:17px;padding:0 8px;background:#fff}.go .main{background:var(--ink)}
+.also{grid-column:1/-1;display:flex;gap:24px}.also button{min-height:44px;padding:0;background:none;font-size:15px;font-weight:600;text-decoration:underline;text-underline-offset:4px}#heardtext{font-weight:600;min-height:3em}#heardnote{min-height:3.2em}.note{font-weight:600}
 .roomhead{display:flex;justify-content:space-between;align-items:center;gap:16px}.roomhead p{font-size:14px;line-height:1.5}
 .count{display:flex;align-items:center;gap:4px;white-space:nowrap}.count button{width:44px;min-height:44px;padding:0;font-size:22px;font-weight:400;background:none}
 
