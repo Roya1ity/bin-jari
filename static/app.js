@@ -251,17 +251,20 @@ function drawEar() {
   $('board').replaceChildren(...(ear.done ? [`${no}명 못 먹고`, el('br'), `${ask}명 확인`] : l.length ? [[...new Set(l.flatMap(i => seats[i].why))].join(', '), el('br'), `${l.map(num).join(', ')} ${seats[l[0]].state === 'no' ? '못 먹습니다' : '확인'}`] : ear.demo ? ['포장 뒷면을', el('br'), '읽고 있습니다'] : ['듣고 있습니다', el('br'), '읽어 주세요']));
   $('lead').hidden = true; $('heard').hidden = false; $('result').hidden = true; $('work').classList.add('solo');
   $('heard').classList.toggle('got', !!ear.text && !ear.say && !ear.demo); $('heardtext').textContent = ear.text ? `「${ear.text}」` : ear.say; $('heardnote').textContent = ear.demo ? '보기 포장입니다. 실제 과자의 표시가 아닙니다.' : ear.say && ear.text ? ear.say : TEXT.privacy;
-  $('pass').hidden = $('check').hidden = true; $('read').classList.add('main'); $('read').textContent = ear.demo ? (ear.done ? '내 포장으로 하기' : '그만 보기') : '다 읽었습니다'; $('demo').textContent = ear.done ? '처음으로' : '그만하기'; $('demo').hidden = ear.demo && !ear.done;
+  $('pass').hidden = $('check').hidden = $('shot').hidden = true; $('read').classList.add('main'); $('read').textContent = ear.demo ? (ear.done ? '내 포장으로 하기' : '그만 보기') : '다 읽었습니다'; $('demo').textContent = ear.done ? '처음으로' : '그만하기'; $('demo').hidden = ear.demo && !ear.done;
 }
 // 포장 뒷면을 두 번에 나눠 본다: 「○○ 함유」, 그다음 「같은 시설에서 제조」
-let step = 1, has = new Set(), near = new Set();
-function openBack(got, note = '') {
+let hasCut = false, notes = ['', ''], step = 1, has = new Set(), near = new Set();
+function openBack(got, note = '', cut = null, small = '') {
+  hasCut = !!cut; if (cut) { const c = el('canvas', { width: cut.w, height: cut.h }); c.getContext('2d').putImageData(new ImageData(cut.data, cut.w, cut.h), 0, 0); $('backcut').src = c.toDataURL('image/jpeg', .9); }
   step = 1; has = new Set(got ? got.contains : current.label?.contains); near = new Set((got ? got.facility : current.label?.facility) || []);
-  $('backnote').textContent = note; $('backnote').hidden = !note;
+  notes = [note, small || note];
   drawBack(); $('back').showModal();
 }
 function drawBack() {
   const set = step === 1 ? has : near, ours = new Set(room.flat());
+  $('backcut').hidden = $('backhelp').hidden = false; if (step === 1 && hasCut) $('backhelp').hidden = true; else $('backcut').hidden = true; // 잘라 낸 사진은 「함유」 칸이라 첫 화면에서만 보여 준다
+  $('backnote').textContent = notes[step - 1]; $('backnote').hidden = !notes[step - 1];
   $('backtitle').textContent = `${current.name} 포장 뒷면 ${step}/2`;
   $('backhelp').textContent = step === 1 ? '「○○ 함유」라고 적힌 것을 모두 누르세요. 보통 원재료명 옆이나 아래의 네모 칸에 있습니다.' : '「○○를 사용한 제품과 같은 시설에서 제조」라고 적힌 것을 모두 누르세요.';
   const chips = l => el('div', { className: 'allergens' }, ...l.map(a => { const c = el('input', { type: 'checkbox', value: a, checked: set.has(a) }); c.onchange = () => { c.checked ? set.add(a) : set.delete(a); next.textContent = word(); }; return el('label', {}, c, el('span', { textContent: an(a) })); }));
@@ -276,6 +279,45 @@ function done(facility) {
   saveBack(current, { status: 'confirmed', contains: ALLERGENS.filter(a => has.has(a)), facility: facility && ALLERGENS.filter(a => facility.includes(a)), on: today() });
   others = []; savePlan({ snack: current.name }); $('back').close(); $('board').scrollIntoView({ block: 'nearest' }); $('pass').focus({ preventScroll: true }); pass();
 }
+// 사진으로 읽기: 사진은 이 기기 안에서만 읽고 보내지 않는다. 읽은 것은 눌러 두기만 하고, 잘라 낸 칸을 보며 사람이 견준다.
+const SHOT = {
+  how: '「○○ 함유」 칸이 화면에 꽉 차게, 가까이서 찍어 주세요.',
+  first: '처음 한 번은 글자 읽는 파일 33MB를 받습니다. 와이파이에서 쓰는 것이 좋습니다. 사진은 이 기기 안에서만 읽고 어디로도 보내지 않습니다.',
+  sure: '사진에서 읽은 것을 눌러 두었습니다. 잘라 낸 칸과 견줘 보고 빠진 것을 더 누르세요.',
+  odd: '글자가 또렷하지 않아 빠뜨린 것이 있을 수 있습니다. 포장을 직접 보고 하나씩 확인하세요.',
+  none: '「함유」 칸을 못 찾았습니다. 없다는 뜻이 아닙니다. 더 가까이서 다시 찍거나, 포장을 보고 직접 눌러 주세요.',
+  net: '파일을 받지 못했습니다. 인터넷을 확인하고 다시 찍거나, 포장을 보고 눌러서 체크해 주세요.',
+  run: '이 기기에서는 사진을 읽지 못했습니다. 포장을 보고 눌러서 체크해 주세요.',
+  small: '이 글은 글씨가 작아 사진으로는 자주 놓칩니다. 포장에서 직접 찾아보세요.',
+  bad: '이 사진은 열 수 없습니다. 다른 사진을 골라 주세요.',
+};
+let eye = null, busy = null; // eye: 읽는 일꾼, busy: 지금 읽고 있는 사진
+function openSnap(text = SHOT.how, note = SHOT.first) { $('snaptext').textContent = text; $('snapnote').textContent = note; $('snappick').hidden = $('snapfile').hidden = false; $('snapoff').textContent = '닫기'; if (!$('snap').open) $('snap').showModal(); }
+const stopLook = () => { busy = null; eye?.terminate(); eye = null; };
+$('snapoff').onclick = () => $('snap').close();
+$('snap').onclose = () => { if (busy) stopLook(); };
+$('shot').onclick = () => { halt(); draw(); openSnap(); };
+for (const id of ['photo', 'photo2']) $(id).onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return; wake();
+  let pic; try { pic = await createImageBitmap(f, { imageOrientation: 'from-image' }); } catch { return openSnap(SHOT.bad); }
+  const k = Math.min(1, 1920 / Math.max(pic.width, pic.height)), c = el('canvas', { width: Math.round(pic.width * k), height: Math.round(pic.height * k) }), x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(pic, 0, 0, c.width, c.height); pic.close();
+  const d = x.getImageData(0, 0, c.width, c.height); look(d);
+};
+function look(d) {
+  if (busy) stopLook(); const mine = busy = {};
+  $('snappick').hidden = $('snapfile').hidden = true; $('snapoff').textContent = '그만하기'; $('snaptext').textContent = '사진을 읽을 준비를 하고 있습니다.'; $('snapnote').textContent = '사진은 이 기기 안에서만 읽습니다.'; if (!$('snap').open) $('snap').showModal();
+  const end = (got, note, cut) => { if (mine !== busy) return; busy = null; $('snap').close(); openBack(got, note, cut, got ? SHOT.small : ''); if (got) rollcall({ status: 'confirmed', ...got }); };
+  eye ??= new Worker('photo-worker.js', { type: 'module' });
+  eye.onerror = () => { end(null, SHOT.run); eye = null; };
+  eye.onmessage = ({ data: m }) => {
+    if (mine !== busy) return;
+    if (m.load) $('snaptext').textContent = `글자 읽는 파일을 받고 있습니다. ${Math.round(m.load * 100)}%`;
+    else if (m.step !== undefined) $('snaptext').textContent = m.step < 2 ? '사진을 읽고 있습니다.' : '한 번 더 읽어 견주고 있습니다.';
+    else if (m.fail) end(null, SHOT[m.fail]);
+    else if (m.done) { const r = m.done; end({ contains: r.contains, facility: r.facility }, r.sure ? SHOT.sure : r.found ? SHOT.odd : SHOT.none, r.cut); }
+  };
+  eye.postMessage({ data: d.data, w: d.width, h: d.height });
+}
 $('check').onclick = () => openBack();
 $('read').onclick = () => { wake(); if (ear) endEar(); else startEar(); };
 $('demo').onclick = () => { wake(); if (ear) dropEar(); else startEar(true); };
@@ -283,7 +325,7 @@ $('more').onclick = () => { if (room.length < 35) { room.push([]); halt(); save(
 $('less').onclick = () => { if (room.length > 1 && !room.at(-1).length) { room.pop(); halt(); save(); draw(); } else if (room.length > 1) $('roomnote').textContent = '마지막 자리에 알레르기가 있어 빼지 않았습니다. 먼저 지워 주세요.'; };
 function draw() {
   if (ear) { drawPicks(); return drawEar(); }
-  $('lead').hidden = false; $('heard').hidden = true; $('read').textContent = '포장 읽어 주기'; $('demo').textContent = '읽는 모습 보기'; $('pass').hidden = $('check').hidden = $('demo').hidden = false;
+  $('lead').hidden = false; $('heard').hidden = true; $('read').textContent = '포장 읽어 주기'; $('demo').textContent = '읽는 모습 보기'; $('pass').hidden = $('check').hidden = $('shot').hidden = $('demo').hidden = false;
   if (saved && !$('roomnote').textContent.startsWith('이 브라우저')) $('roomnote').textContent = '이 기기에 저장된 우리 반입니다. 자리를 눌러 바꾸세요.';
   $('pass').textContent = passed ? '다시 돌리기' : '과자 돌리기';
   $('pass').classList.toggle('main', !passed); $('read').classList.toggle('main', passed && !current.label);
