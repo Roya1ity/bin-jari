@@ -40,6 +40,12 @@ export function pending(text) {
   return find(text.slice(cut)).filter(a => !sure.includes(a));
 }
 export const canHear = (w = globalThis) => !!(w.SpeechRecognition || w.webkitSpeechRecognition);
+// 안드로이드 크롬은 잠깐 쉬었다 읽으면 끝났다는 신호 없이 앞말을 새 말로 덮어쓴다(갤럭시 폴드에서 잼).
+// 고쳐 쓴 것이면 글자가 이어지고, 새 말이면 거의 안 겹친다. 헷갈리면 새 말로 보고 앞말을 간직한다(놓치는 것보다 낫다).
+export function newTalk(before, after) {
+  const a = before.replace(/\s/g, ''), b = after.replace(/\s/g, ''); if (!a) return false; if (a.length === 1) return !b.includes(a);
+  const pairs = [...a].slice(1).map((c, i) => a[i] + c); return pairs.filter(p => b.includes(p)).length / pairs.length < .3;
+}
 // 말을 쉬면 브라우저가 받아쓰기를 끝내므로, 다 읽었다고 할 때까지 앞 글을 간직한 채 다시 켠다.
 export function listen({ onText, onFail, onQuiet = () => {} }, w = globalThis) {
   const Rec = w.SpeechRecognition || w.webkitSpeechRecognition;
@@ -48,7 +54,7 @@ export function listen({ onText, onFail, onQuiet = () => {} }, w = globalThis) {
   rec.lang = 'ko-KR'; rec.continuous = true; rec.interimResults = true;
   const all = () => `${kept} ${now}`.trim();
   const fail = t => { if (on) { on = false; onFail(t, all()); } };
-  rec.onresult = e => { dead = 0; now = [...e.results].map(r => r[0].transcript).join(' '); if (on) onText(all()); };
+  rec.onresult = e => { dead = 0; const next = [...e.results].map(r => r[0].transcript).join(' '); if (newTalk(now, next)) kept = all(); now = next; if (on) onText(all()); };
   rec.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') fail(TEXT.denied); else if (e.error === 'audio-capture') fail(TEXT.nomic); else if (e.error === 'no-speech') onQuiet(TEXT.quiet); else if (e.error !== 'aborted') fail(TEXT.network); };
   rec.onend = () => { kept = all(); now = ''; if (!on) return; if (++dead > 8) return fail(TEXT.quiet); try { rec.start(); } catch { fail(TEXT.network); } };
   try { rec.start(); } catch { fail(TEXT.network); return null; }

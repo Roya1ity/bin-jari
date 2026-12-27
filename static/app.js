@@ -48,15 +48,19 @@ function drawDesks() {
 let mute = false; try { mute = localStorage.getItem('binjari-mute') === '1'; } catch {}
 let bubbles = [];
 const hush = () => { for (const t of bubbles) clearTimeout(t); bubbles = []; document.querySelectorAll('.say').forEach(n => n.remove()); };
-function answer(seats) {
+// 폰이 듣는 동안(quiet)에는 소리를 내지 않는다. 소리가 나가면 안드로이드 크롬이 그 뒤의 말을 못 듣는다(갤럭시 폴드에서 잼).
+// 그때는 말풍선과 진동으로 알리고, 다 읽은 뒤 rollcall이 목소리로 한 번에 대답한다.
+function answer(seats, quiet = false) {
+  if (quiet && !mute) navigator.vibrate?.(seats.some(s => s.state === 'no') ? [80, 60, 80] : 80);
   for (const t of turns(seats)) bubbles.push(setTimeout(() => {
     const d = $('desks').children[t.i]; if (!d) return;
     const n = el('b', { className: `say ${t.state}`, ariaHidden: 'true', textContent: t.text }); d.parentElement.parentElement.append(n);
     const max = $('desks').offsetWidth - n.offsetWidth; n.style.left = `${Math.max(0, Math.min(max, d.offsetLeft + (d.offsetWidth - n.offsetWidth) / 2))}px`; n.style.top = `${d.offsetTop - n.offsetHeight + 2}px`;
-    d.firstChild.classList.add('stop'); if (!mute) sound(t.clip, t.rate);
+    d.firstChild.classList.add('stop'); if (!mute && !quiet) sound(t.clip, t.rate);
     bubbles.push(setTimeout(() => n.remove(), 1700));
   }, t.at));
 }
+const rollcall = label => { for (const t of turns(room.map((a, i) => ({ i, ...judge(a, label, current.name) })).filter(s => s.state === 'no' || s.reason === 'facility'))) bubbles.push(setTimeout(() => { if (!mute) sound(t.clip, t.rate); }, 300 + t.at)); };
 $('mute').onclick = () => { mute = !mute; try { localStorage.setItem('binjari-mute', mute ? '1' : '0'); } catch {} drawMute(); };
 const drawMute = () => { $('mute').textContent = mute ? '소리 켜기' : '소리 끄기'; };
 // 과자가 1번 자리부터 넘어간다. 못 먹거나 모르는 자리에서 멈췄다가, 그 자리를 비우고 다음으로 간다.
@@ -64,7 +68,7 @@ const nap = ms => new Promise(r => setTimeout(r, ms));
 async function pass() {
   const me = ++run, all = places(), floor = $('desks');
   if (calm()) { passed = true; draw(); return; }
-  passed = false; draw(); $('pass').textContent = '건너뛰기'; $('board').textContent = `${current.name}, 1번부터 돌립니다`;
+  passed = false; draw(); $('lead').parentElement.classList.add('ran'); $('pass').textContent = '건너뛰기'; $('board').textContent = `${current.name}, 1번부터 돌립니다`;
   const fly = el('i', { className: 'fly', ariaHidden: 'true' }), size = floor.children[0].offsetWidth; fly.style.cssText = `width:${size}px;height:${size}px`;
   const lay = i => { const d = floor.children[i]; fly.style.transform = `translate(${d.offsetLeft}px,${d.offsetTop}px)`; }; lay(0); floor.parentElement.append(fly);
   const stops = all.filter(p => !p.snack).length, rest = Math.min(1100, 5000 / (stops || 1)), step = Math.min(110, 2600 / room.length);
@@ -85,7 +89,7 @@ function drawResult() {
   const r = seatAll(room, current.label, current.name), box = $('result'), kids = room.filter(a => a.length).length;
   box.hidden = !passed; $('board').classList.toggle('long', [current, ...others].map(s => s.name).join(', ').length > 9);
   $('work').classList.toggle('solo', !passed);
-  if (!passed) { $('board').replaceChildren(`${current.name}${ul(current.name)}`, el('br'), '반에 돌리면?'); return; }
+  if (!passed) { $('lead').parentElement.classList.remove('ran'); $('board').replaceChildren(`${current.name}${ul(current.name)}`, el('br'), '반에 돌리면?'); return; }
   const rest = places().filter(p => !p.snack).length;
   $('board').replaceChildren(others.length ? `${[current, ...others].map(s => s.name).join(', ')}` : current.name, el('br'), others.length ? (rest ? `${rest}명이 아직 비어 있습니다` : '빈자리가 없습니다') : r.no && r.ask ? `${r.no}명 못 먹고 ${r.ask}명 확인` : r.no ? `${r.no}명이 못 먹습니다` : r.ask ? `${r.ask}명 확인 필요` : kids ? '표시에는 없습니다' : '모두 받았습니다');
   const list = el('ul', { className: 'why' }, ...r.seats.flatMap((s, i) => s.state === 'ok' ? [] : [el('li', { className: s.state }, el('b', { textContent: `${i + 1}번` }), el('span', { textContent: why(s) }))]));
@@ -197,7 +201,9 @@ function startEar(demo = false) {
   else {
     const onFail = (t, got) => setTimeout(() => { if (ear === mine) miss(t, got); });
     if (trial === 'mic') { onFail(TEXT.none); return; }
-    const h = listen({ onText, onFail, onQuiet: t => { if (ear === mine) { mine.say = t; drawEar(); } } });
+    const onQuiet = t => { if (ear === mine) { mine.say = t; drawEar(); } };
+    setTimeout(() => { if (!mine.text) onQuiet(TEXT.quiet); }, 7000); // 브라우저가 아무 신호도 안 줄 때가 있다(갤럭시 폴드에서 봄)
+    const h = listen({ onText, onFail, onQuiet });
     if (!h) return;
     mine.stop = h.stop;
   }
@@ -207,7 +213,7 @@ function startEar(demo = false) {
 function miss(text, got) { ear = null; draw(); openBack(got ? parse(got) : null, text); }
 function endEar() {
   if (ear.demo) { const done = ear.done; dropEar(); if (done) startEar(); return; }
-  const got = parse(unsay(ear.stop())); hush(); ear = null; draw();
+  const got = parse(unsay(ear.stop())); hush(); ear = null; draw(); rollcall({ status: 'confirmed', ...got });
   const missed = [...new Set(room.flat())].filter(a => a !== OTHER && !got.contains.includes(a) && !got.facility.includes(a));
   openBack(got, got.contains.length + got.facility.length ? TEXT.review + (missed.length ? ` 우리 반 알레르기 가운데 ${missed.join(', ')} 소리는 못 들었습니다. 포장에 있는지 꼭 보세요.` : '') : TEXT.nothing);
 }
@@ -237,7 +243,7 @@ function drawEar() {
   $('size').textContent = `${room.length}명`; $('desks').replaceChildren(...seats.map((p, i) => desk(i, p)));
   const fresh = seats.flatMap((p, i) => p && !ear.off.has(i + p.state) && ready(p) ? [i] : []);
   for (const i of fresh) ear.off.add(i + seats[i].state);
-  if (fresh.length && ear.text) answer(fresh.map(i => ({ i, state: seats[i].state })));
+  if (fresh.length && ear.text) answer(fresh.map(i => ({ i, state: seats[i].state })), !ear.demo);
   if (fresh.length && ear.text) ear.last = fresh; // 읽기 전부터 이름만으로 걸린 자리는 빨갛게만 두고 안내 글을 먼저 보여 준다
   const was = (ear.last || []).filter(i => seats[i]), hard = was.filter(i => seats[i].state === 'no'), l = hard.length ? hard : was, // 섞여 있으면 못 먹는 자리부터 말한다
     no = seats.filter(p => p?.state === 'no').length, ask = seats.filter(p => p?.state === 'ask').length;
