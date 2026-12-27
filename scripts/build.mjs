@@ -35,10 +35,10 @@ const layout = ({ title, desc, path, body, depth = 0, app = false, og = 'og.png'
 ${app ? `<script type="application/json" id="hero">${JSON.stringify({ name: hero.name, slug: hero.slug, link: hero.link, calls: hero.calls, total: hero.total, said: hero.said }).replace(/</g, '\\u003c')}</script><script type="module" src="${r}app.js"></script>` : ''}</body></html>`;
 };
 const home = `<main id="app"><section class="stage" aria-label="우리 반 자리"><div class="wrap"><h1 id="board" aria-live="polite">${esc(hero.name)}을<br>반에 돌리면?</h1>
-<div class="lead" id="lead"><p><b>이 과자를 꺼낸 <a href="${hero.link}">AI 답 ${hero.total}편</a> 중<br>알레르기를 말한 답은 ${hero.said}편</b></p><p class="small">알레르기로 못 먹는 자리를 찾아 줍니다. 포장 뒷면을 소리 내어 읽으면 폰이 듣고 그 자리를 비웁니다.</p></div>
+<div class="lead" id="lead"><p><b>이 과자를 꺼낸 <a href="${hero.link}">AI 답 ${hero.total}편</a> 중<br>알레르기를 말한 답은 ${hero.said}편</b></p><p class="small">포장 뒷면을 소리 내어 읽으세요. 알레르기로 못 먹는 자리가 「저요!」 하고 대답합니다.</p></div>
 <div class="lead" id="heard" hidden><p id="heardtext"></p><p class="small" id="heardnote"></p></div>
 <div class="seats"><ol id="desks">${Array.from({ length: 20 }, (_, i) => `<li><button type="button" class="desk wait">${({ 6: '우유', 13: '알류', 16: '땅콩+1' })[i] || i + 1}</button></li>`).join('')}</ol></div>
-<div class="go"><button type="button" id="pass" class="main">과자 돌리기</button><button type="button" id="read">포장 읽어 주기</button><div class="also"><button type="button" id="demo">읽는 모습 보기</button><button type="button" id="check">눌러서 체크</button></div></div>
+<div class="go"><button type="button" id="pass" class="main">과자 돌리기</button><button type="button" id="read">포장 읽어 주기</button><div class="also"><button type="button" id="demo">읽는 모습 보기</button><button type="button" id="check">눌러서 체크</button><button type="button" id="mute">소리 끄기</button></div></div>
 <div class="roomhead"><p id="roomnote">보기로 넣은 반입니다. 자리를 눌러 우리 반에 맞게 바꾸세요.</p><div class="count"><button type="button" id="less" aria-label="한 자리 빼기">−</button><b id="size">20명</b><button type="button" id="more" aria-label="한 자리 더하기">+</button></div></div>
 <noscript><p>이 화면은 자바스크립트가 켜져 있어야 과자를 돌려 볼 수 있습니다. <a href="./snack/">과자 목록</a>은 그대로 보입니다.</p></noscript></div></section>
 <div class="wrap"><div class="work solo" id="work"><div id="result" class="result" hidden></div><section class="pick" id="pick"><h2>다른 과자로 해 보기</h2><div id="sets" class="sets" role="group" aria-label="AI에게 물은 질문"></div><p id="asked" class="small"></p><div id="snacks" class="snacks"><p class="state" role="status">과자 자료를 받고 있습니다.</p></div></section></div>
@@ -83,7 +83,7 @@ ${q.quotes.length ? `<h2>알레르기를 말한 문장</h2><ul class="quotes">${
 <p><a class="main" href="../../">우리 반에 과자 돌려 보기</a></p><p><a href="${Q(q.slug)}">GenRank.com에서 이 질문의 답 보기</a></p></main>` }));
 }
 if (existsSync(new URL('../static/og/', import.meta.url))) cpSync(new URL('../static/og/', import.meta.url), new URL('og/', dist), { recursive: true });
-for (const f of ['style.css', 'app.js', 'judge.js', 'load.js', 'hear.js', 'read.mp3', 'icon.svg']) copyFileSync(new URL('../static/' + f, import.meta.url), new URL(f, dist));
+for (const f of ['style.css', 'app.js', 'judge.js', 'load.js', 'hear.js', 'answer.js', 'read.mp3', 'me.mp3', 'look.mp3', 'icon.svg']) copyFileSync(new URL('../static/' + f, import.meta.url), new URL(f, dist));
 if (existsSync(new URL('../static/og.png', import.meta.url))) copyFileSync(new URL('../static/og.png', import.meta.url), new URL('og.png', dist));
 writeFileSync(new URL('robots.txt', dist), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
 writeFileSync(new URL('sitemap.xml', dist), `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.map(p => `<url><loc>${SITE}/${encodeURI(p)}</loc></url>`).join('')}</urlset>`);

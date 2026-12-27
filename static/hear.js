@@ -19,11 +19,12 @@ const LONG = [['메밀', '메밀'], ['땅콩|피넛', '땅콩'], ['호두', '호
 const SHORT = { 밀: '밀', 게: '게', 개: '게', 잣: '잣', 굴: '조개류', 콩: '대두' };
 const RE = new RegExp(`${LONG.map(([p]) => `(${p})`).join('|')}|(?<![가-힣])([밀게개잣굴콩])(?=$|[^가-힣]|(?:을|를|과|와|이|가|도|은|는|하고|이랑|랑)(?![가-힣]))`, 'g');
 const find = s => [...s.matchAll(RE)].map(m => SHORT[m.at(-1)] || LONG[m.slice(1, -1).findIndex(Boolean)][1]);
+const MARK = /함유|합류|[이본]\s*제품은|같은\s*(?:제조\s*|생산\s*)?(?:시설|라인|공장|공정)/g;
 // 「밀, 우유 함유」는 들어 있음, 「땅콩을 사용한 제품과 같은 시설에서 제조」는 섞일 수 있음.
 // 받아쓰기가 「함유」를 빠뜨리거나 「합류」로 적기도 한다(폰에서 사람 목소리로 잼). 어느 쪽인지 모르면 들어 있음으로 둔다(엄한 쪽).
 export function parse(text) {
   const contains = new Set(), facility = new Set(); let from = 0, split = false;
-  for (const m of text.matchAll(/함유|합류|[이본]\s*제품은|같은\s*(?:제조\s*|생산\s*)?(?:시설|라인|공장|공정)/g)) {
+  for (const m of text.matchAll(MARK)) {
     for (const a of find(text.slice(from, m.index))) (/시설|라인|공장|공정/.test(m[0]) && split ? facility : contains).add(a);
     split = true;
     from = m.index + m[0].length;
@@ -31,6 +32,12 @@ export function parse(text) {
   for (const a of find(text.slice(from))) contains.add(a);
   const sort = s => ALLERGENS.filter(a => s.has(a));
   return { contains: sort(contains), facility: sort(facility).filter(a => !contains.has(a)) };
+}
+// 「함유」를 한 번 들은 뒤의 재료는 뒤에 「같은 시설」이 올 수 있다. 자리는 엄한 쪽으로 비우되, 대답은 정해질 때까지 미룬다.
+export function pending(text) {
+  const end = [...text.matchAll(MARK)].at(-1); if (!end) return [];
+  const cut = end.index + end[0].length, sure = parse(text.slice(0, cut)).contains;
+  return find(text.slice(cut)).filter(a => !sure.includes(a));
 }
 export const canHear = (w = globalThis) => !!(w.SpeechRecognition || w.webkitSpeechRecognition);
 // 말을 쉬면 브라우저가 받아쓰기를 끝내므로, 다 읽었다고 할 때까지 앞 글을 간직한 채 다시 켠다.
