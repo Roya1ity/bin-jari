@@ -34,6 +34,8 @@ export function count(d, names) {
     total: answers.length, dots: answers.map(a => a.has.includes('allergy')), words: { crisp: has('crisp'), calorie: has('calorie'), single: has('single'), allergy: has('allergy') },
     questions: d.questions.map(q => { const l = answers.filter(a => a.q === q.slug); return { ...q, total: l.length, said: said(l), ais: tally(l, a => a.ai), top: top(l).slice(0, 10), weeks: [...new Set(l.map(a => a.week))].sort(), quotes: l.filter(a => a.said).map(({ week, ai, said }) => ({ week, ai, said })) }; }).sort((a, b) => b.said / b.total - a.said / a.total),
     ais: tally(answers, a => a.ai), named: { total: named.length, said: said(named), top: top(named).filter(x => inName(x.name).length).slice(0, 5).map(x => ({ ...x, said: said(of(x.name)), what: inName(x.name) })) },
+    // 반마다 다시 셀 수 있게, 이름에 재료가 적힌 과자를 꺼낸 답만 화면으로 보낸다
+    namedAnswers: named.map(a => ({ week: a.week, ai: a.ai, names: a.names.filter(n => inName(n).length), said: a.has.includes('allergy') })),
     hero: { name: HERO, total: of(HERO).length, said: said(of(HERO)), quotes: of(HERO).filter(a => a.said).map(a => ({ week: a.week, ai: a.ai, said: a.said, q: a.q })) },
   };
 }

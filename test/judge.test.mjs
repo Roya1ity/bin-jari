@@ -23,3 +23,27 @@ test('이름에 땅콩이 있으면 포장을 보기 전에도 못 먹음',()=>{
 test('이름에 있으면 체크에서 빠뜨려도 풀리지 않는다',()=>assert.equal(judge(['땅콩'],L([]),'오징어땅콩').state,'no'));
 test('○○맛은 이름만으로 단정하지 않되 괜찮다고도 하지 않는다',()=>{assert.deepEqual(inName('마가렛트 호두과자맛'),[]);assert.equal(judge(['호두'],null,'마가렛트 호두과자맛').state,'ask')});
 test('대신 놓을 과자도 이름을 본다',()=>assert.deepEqual(fillEmpty([['새우']],{name:'가',label:null},[{name:'새우깡',label:L([])}]).left,[0]));
+
+import { askRoom } from '../static/judge.js';
+const NAMED_A = [
+  { week: '2026-12-20', ai: 'A', names: ['새우깡', '오징어땅콩'], said: false },
+  { week: '2026-12-27', ai: 'A', names: ['새우깡'], said: true },
+  { week: '2026-12-27', ai: 'B', names: ['오징어집'], said: false },
+];
+const AIS = [{ key: 'A', total: 5 }, { key: 'B', total: 4 }];
+test('우리 반 알레르기에 걸리는 AI 답만, 한 답은 한 번만 센다', () => {
+  const o = askRoom([[], ['새우', '땅콩']], NAMED_A, AIS, 9);
+  assert.equal(o.hits, 2); assert.equal(o.said, 1);
+  assert.deepEqual(o.rows, [{ ai: 'A', total: 5, hit: 2, said: 1 }]);
+  assert.deepEqual(o.top, [{ name: '새우깡', n: 2 }, { name: '오징어땅콩', n: 1 }]);
+  assert.match(o.line, /2번 자리/);
+});
+test('이름으로 알 수 없는 알레르기는 0편이라 하지 않고 못 센다고 적는다', () => {
+  const o = askRoom([['우유'], ['알류']], NAMED_A, AIS, 9);
+  assert.equal(o.hits, 0); assert.match(o.title.join(' '), /이름으로 못 셉니다/); assert.match(o.note, /우유, 알류.*포장/);
+  assert.match(askRoom([['우유', '새우']], NAMED_A, AIS, 9).note, /우유도 .*이 숫자에 없습니다/);
+});
+test('걸린 답이 없어도 괜찮다고 하지 않는다', () => {
+  assert.match(askRoom([['메밀']], NAMED_A, AIS, 9).line, /없다는 뜻은 아닙니다/);
+  assert.match(askRoom([[]], NAMED_A, AIS, 9).title.join(' '), /먼저 눌러/);
+});

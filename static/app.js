@@ -1,4 +1,4 @@
-import { ALLERGENS, OTHER, inName, judge, seatAll, fillEmpty, readLabel } from './judge.js';
+import { ALLERGENS, OTHER, inName, judge, seatAll, askRoom, fillEmpty, readLabel } from './judge.js';
 import { load } from './load.js';
 import { TEXT, SAMPLE, SAMPLE_AT, parse, listen } from './hear.js';
 const $ = id => document.getElementById(id);
@@ -85,7 +85,9 @@ function drawResult() {
   act.append(btn('선생님께 보낼 글 복사', copy));
   const when = el('input', { type: 'date', id: 'when', value: plan?.on >= today() ? plan.on : '', min: today() });
   act.append(el('div', { className: 'remind' }, el('label', { htmlFor: 'when', textContent: '나눠 주는 날' }), when, btn('전날 저녁 알림 받기', () => remind(when.value))));
-  box.replaceChildren(el('h2', { textContent: current.label ? '체크한 결과' : '걸린 자리' }), list, act, src, gen);
+  const o = info?.named ? askRoom(room, info.named, info.ais, info.total) : null;
+  const heard = o?.hits ? el('p', {}, el('a', { href: '#ours', textContent: `AI 답 ${info.total}편 중 ${o.hits}편이 우리 반이 못 먹는 과자를 꺼냈습니다` })) : '';
+  box.replaceChildren(el('h2', { textContent: current.label ? '체크한 결과' : '걸린 자리' }), list, heard, act, src, gen);
 }
 const ul = w => { const c = w.codePointAt(w.length - 1) - 0xac00; return c >= 0 && c < 11172 ? (c % 28 ? '을' : '를') : '을(를)'; };
 const btn = (t, f, main) => el('button', { type: 'button', textContent: t, className: main ? 'main' : '', onclick: f });
@@ -107,6 +109,15 @@ async function copy(e) {
   const text = lines.join('\n');
   try { await navigator.clipboard.writeText(text); e.target.textContent = '복사했습니다'; }
   catch { e.target.replaceWith(el('textarea', { value: text, rows: 7, ariaLabel: '선생님께 보낼 글' })); }
+}
+// 자리의 알레르기가 바뀔 때마다 GenRank.com 답 전부를 우리 반에 맞춰 다시 센다. 자료를 못 받았으면 첫 HTML의 보기 반 숫자를 감춘다.
+function drawOurs() {
+  if (!info?.named) { $('ours').hidden = !!saved; return; }
+  const o = askRoom(room, info.named, info.ais, info.total); $('ours').hidden = false;
+  $('ourtitle').replaceChildren(o.title[0], el('br'), o.title[1]); $('ourline').textContent = o.line; $('ournote').textContent = o.note;
+  $('ourtable').hidden = !o.rows.length;
+  $('ourrows').replaceChildren(...o.rows.map(r => el('tr', {}, el('th', { scope: 'row', textContent: r.ai }), ...[r.total, r.hit, r.said].map(n => el('td', { textContent: n })))));
+  $('ourtop').textContent = o.top.length ? `많이 걸린 과자: ${o.top.map(t => `${t.name} ${t.n}편`).join(', ')}` : '';
 }
 const say = (text, retry) => $('snacks').replaceChildren(el('p', { className: 'state', role: 'status', textContent: text }), ...(retry ? [btn('다시 시도', loadData)] : []));
 function drawPicks() {
@@ -141,15 +152,15 @@ async function loadData() {
   setId = saved ? 'new' : sets[0].id;
   const name = wanted || plan?.snack, found = snacks.find(s => s.name === name);
   if (wanted && !found) $('roomnote').textContent = `「${wanted}」은 이번 목록에 없어 ${hero.name}으로 보여 드립니다.`;
-  if (found && found !== current) { halt(); current = found; passed = !!saved && !wanted; draw(); } else drawPicks();
+  if (found && found !== current) { halt(); current = found; passed = !!saved && !wanted; draw(); } else if (ear) { drawPicks(); drawOurs(); } else draw();
   if (saved) hello();
 }
 // 다시 온 사람에게는 저장한 반과 새로 나온 과자를 먼저 보여 준다
 function hello() {
-  const kids = room.filter(a => a.length).length, fresh = snacks.filter(s => s.fresh).length, on = plan?.on >= today() ? plan.on : null;
+  const kids = room.filter(a => a.length).length, fresh = snacks.filter(s => s.fresh).length, now = askRoom(room, (info.named || []).filter(a => a.week === info.week), info.ais || [], 0), on = plan?.on >= today() ? plan.on : null;
   const left = on ? Math.round((Date.parse(on) - Date.parse(today())) / 864e5) : 0;
   $('lead').replaceChildren(el('p', { textContent: on ? `${md(on)}에 ${current.name} 나눠 주기, ${left ? `${left}일 남았습니다` : '오늘입니다'}.` : `우리 반 ${room.length}명, 알레르기가 있는 자리 ${kids}곳을 저장해 두었습니다.` }),
-    el('p', { className: 'small' }, el('a', { href: '#pick', textContent: `${md(info.week)}에 처음 나온 과자 ${fresh}개 보기` }), `, 다음 측정은 ${md(info.next)}`));
+    el('p', { className: 'small' }, el('a', { href: '#pick', textContent: `${md(info.week)}에 처음 나온 과자 ${fresh}개 보기` }), ...(now.hits ? [', ', el('a', { href: '#ours', textContent: `이번 답 ${now.hits}편이 우리 반이 못 먹는 과자를 꺼냄` })] : []), `, 다음 측정은 ${md(info.next)}`));
 }
 function openKid(i) {
   editing = i; $('kidtitle').textContent = `${i + 1}번 자리의 알레르기`;
@@ -251,7 +262,7 @@ function draw() {
   $('pass').textContent = passed ? '다시 돌리기' : '과자 돌리기';
   $('pass').classList.toggle('main', !passed); $('read').classList.toggle('main', passed && !current.label);
   $('check').textContent = current.label ? '눌러서 다시 체크' : '눌러서 체크';
-  drawPicks(); drawDesks(); drawResult();
+  drawPicks(); drawDesks(); drawResult(); drawOurs();
 }
 if (saved) passed = true;
 draw(); loadData();

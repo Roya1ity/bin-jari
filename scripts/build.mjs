@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, copyFileSync, cpSync } from 'node:fs';
 import { count } from './count.mjs';
+import { askRoom } from '../static/judge.js';
 const SITE = (process.env.SITE_URL || 'http://localhost:4173').replace(/\/$/, '');
 const G = 'https://www.genrank.com/ko-kr/';
 const read = f => JSON.parse(readFileSync(new URL('../data/' + f, import.meta.url), 'utf8'));
@@ -14,6 +15,9 @@ export const snacks = data.snacks.map(s => ({ ...s, page: s.name.replace(/[\s/]+
 const hero = { ...snacks.find(s => s.name === data.hero.name), ...data.hero };
 const span = `${md(data.first)}부터 ${md(data.week)}까지 ${data.weeks}주`;
 
+// 첫 HTML에는 보기 반(7번 우유, 14번 알류, 17번 땅콩 · 호두)으로 센 것을 넣고, 자리를 바꾸면 app.js가 같은 함수로 다시 센다
+const sampleRoom = Array.from({ length: 20 }, (_, i) => ({ 6: ['우유'], 13: ['알류'], 16: ['땅콩', '호두'] })[i] || []);
+const ours = askRoom(sampleRoom, data.namedAnswers, data.ais, data.total);
 const never = data.ais.filter(a => !a.said), crispest = never.toSorted((a, b) => b.crisp / b.total - a.crisp / a.total)[0];
 // 링크가 섞인 상품 설명은 문장이 아니라서 옮기지 않고 몇 편인지만 적는다
 const tidy = s => s.replace(/^[-•\s]+/, ''), prose = x => !x.said.includes('](');
@@ -38,6 +42,8 @@ const home = `<main id="app"><section class="stage" aria-label="우리 반 자�
 <div class="roomhead"><p id="roomnote">보기로 넣은 반입니다. 자리를 눌러 우리 반에 맞게 바꾸세요.</p><div class="count"><button type="button" id="less" aria-label="한 자리 빼기">−</button><b id="size">20명</b><button type="button" id="more" aria-label="한 자리 더하기">+</button></div></div>
 <noscript><p>이 화면은 자바스크립트가 켜져 있어야 과자를 돌려 볼 수 있습니다. <a href="./snack/">과자 목록</a>은 그대로 보입니다.</p></noscript></div></section>
 <div class="wrap"><div class="work solo" id="work"><div id="result" class="result" hidden></div><section class="pick" id="pick"><h2>다른 과자로 해 보기</h2><div id="sets" class="sets" role="group" aria-label="AI에게 물은 질문"></div><p id="asked" class="small"></p><div id="snacks" class="snacks"><p class="state" role="status">과자 자료를 받고 있습니다.</p></div></section></div>
+<section class="found two pair" id="ours"><div><h2 id="ourtitle">${ours.title.map(esc).join('<br>')}</h2><p id="ourline">${esc(ours.line)}</p><p id="ournote">${esc(ours.note)}</p></div>
+<div><table class="ais" id="ourtable"><thead><tr><th scope="col">AI</th><th scope="col">받은 답</th><th scope="col">걸린 답</th><th scope="col">알레르기</th></tr></thead><tbody id="ourrows">${ours.rows.map(r => `<tr><th scope="row">${esc(r.ai)}</th><td>${r.total}</td><td>${r.hit}</td><td>${r.said}</td></tr>`).join('')}</tbody></table><p class="small" id="ourtop">${ours.top.length ? `많이 걸린 과자: ${ours.top.map(t => `${esc(t.name)} ${t.n}편`).join(', ')}` : ''}</p><p class="small">걸린 답은 우리 반이 못 먹는 과자를 꺼낸 답이고, 알레르기는 그중 알레르기를 말한 답입니다. 단위는 편. 과자 이름에 땅콩, 호두, 새우, 오징어, 게, 메밀이 적힌 것만 셉니다. <a href="${CAT}">${span}, GenRank.com 측정</a></p></div></section>
 <section class="found"><h2>과자를 물은 AI 답 ${data.total}편,<br>알레르기를 말한 답은 ${data.words.allergy}편</h2>
 <div class="field" role="img" aria-label="답 ${data.total}편 가운데 ${data.words.allergy}편">${data.dots.map(on => on ? '<i class="on"></i>' : '<i></i>').join('')}</div>
 <p class="words">바삭하다는 말은 ${data.words.crisp}편, 칼로리는 ${data.words.calorie}편, 낱개 포장은 ${data.words.single}편에 나왔습니다.</p>
@@ -54,7 +60,7 @@ rmSync(dist, { recursive: true, force: true }); mkdirSync(dist);
 const paths = [];
 const put = (path, html) => { const d = new URL(encodeURI(path), dist); mkdirSync(d, { recursive: true }); writeFileSync(new URL('index.html', d), html); paths.push(path); };
 put('', layout({ title: `${hero.name}을 반에 돌리면? — 빈자리`, desc: `AI가 ${hero.name}을 꺼낸 답 ${hero.total}편 중 알레르기를 말한 답은 ${hero.said}편. 과자를 우리 반에 돌려 보고 못 먹는 자리를 미리 봅니다.`, path: '', body: home, app: true }));
-writeFileSync(new URL('data.json', dist), JSON.stringify({ week: data.week, next: data.next, weeks: data.weeks, snacks: snacks.map(({ name, link, calls, total, said, fresh, page }) => ({ name, link, calls, total, said, fresh, page })), sets: data.sets.map(s => ({ id: s.id, label: s.label, question: s.question, url: Q(s.q), week: s.week, ended: s.ended })) }));
+writeFileSync(new URL('data.json', dist), JSON.stringify({ week: data.week, next: data.next, weeks: data.weeks, total: data.total, ais: data.ais.map(({ key, total }) => ({ key, total })), named: data.namedAnswers, snacks: snacks.map(({ name, link, calls, total, said, fresh, page }) => ({ name, link, calls, total, said, fresh, page })), sets: data.sets.map(s => ({ id: s.id, label: s.label, question: s.question, url: Q(s.q), week: s.week, ended: s.ended })) }));
 put('snack/', layout({ title: 'AI가 부른 과자 — 빈자리', desc: `AI가 간식으로 부른 과자 ${snacks.length}개와, 어느 AI가 불렀는지.`, path: 'snack/', depth: 1, body: `<main class="read"><h1>AI가 부른 과자</h1><p>질문 ${data.sets.length}개의 답에 나온 과자 ${snacks.length}개입니다. 오른쪽 숫자는 ${span} 동안 <a href="${CAT}">GenRank.com이 받은 답</a> 가운데 그 과자를 꺼낸 답과, 그 답에 알레르기라는 말이 있던 수입니다. 안전한 순서가 아닙니다.</p><ul class="list">${snacks.map(s => `<li><a href="./${encodeURIComponent(s.page)}/">${esc(s.name)}</a><span>답 ${s.total}편 중 알레르기 ${s.said}편</span></li>`).join('')}</ul></main>` }));
 for (const s of snacks) {
   const ais = [...new Set(s.calls.map(c => c.ai))], src = s.link || CAT;

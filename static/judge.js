@@ -5,6 +5,20 @@ export const OTHER = '그 밖';
 // 과자 이름에 그대로 적힌 재료. 「○○맛」은 향만 넣은 것일 수 있어 단정하지 않고 포장 확인으로 둔다.
 const NAMED = [[/땅콩|피넛/, '땅콩'], [/호두/, '호두'], [/새우/, '새우'], [/오징어/, '오징어'], [/꽃게/, '게'], [/메밀/, '메밀']];
 export const inName = name => /맛/.test(name) ? [] : NAMED.filter(([re]) => re.test(name)).map(([, a]) => a);
+// 우리 반이 AI 답대로 샀다면: 답에 나온 과자 이름만 보고도 못 먹는 자리가 있는 답을 센다.
+// named = GenRank.com 답 가운데 이름에 재료가 적힌 과자를 꺼낸 것 [{ week, ai, names, said }]. 한 답은 한 번만 센다.
+export function askRoom(room, named, ais, total) {
+  const kids = [...new Set(room.flat())], can = NAMED.map(([, a]) => a), seen = kids.filter(a => can.includes(a)), blind = kids.filter(a => !can.includes(a));
+  const bad = n => inName(n).some(a => seen.includes(a)), hits = named.filter(a => a.names.some(bad)), said = hits.filter(a => a.said).length;
+  const seats = room.flatMap((a, i) => a.some(x => seen.includes(x)) ? [i + 1] : []);
+  const rows = ais.map(a => { const l = hits.filter(h => h.ai === a.key); return { ai: a.key, total: a.total, hit: l.length, said: l.filter(h => h.said).length }; }).filter(r => r.hit).sort((a, b) => b.hit - a.hit || b.total - a.total);
+  const names = new Map(); for (const n of hits.flatMap(h => [...new Set(h.names)].filter(bad))) names.set(n, (names.get(n) || 0) + 1);
+  const top = [...names].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5).map(([name, n]) => ({ name, n }));
+  const title = !kids.length ? ['알레르기가 있는 자리를', '먼저 눌러 주세요'] : !seen.length ? ['우리 반 알레르기는', '과자 이름으로 못 셉니다'] : hits.length ? ['우리 반이 못 먹는 과자를', `AI 답 ${hits.length}편이 꺼냈습니다`] : ['이름에 드러난 과자는', '아직 없습니다'];
+  const line = !kids.length ? `AI 답 ${total}편을 우리 반 알레르기에 맞춰 셉니다.` : !seen.length ? '' : hits.length ? `받은 답 ${total}편을 우리 반 알레르기(${seen.join(', ')})에 맞춰 세었습니다. ${seats.map(n => n + '번').join(', ')} 자리가 못 먹는 과자를 꺼낸 ${hits.length}편 중 알레르기를 말한 답은 ${said}편입니다.` : `받은 답 ${total}편에 이름만 보고 알 수 있는 ${seen.join(', ')} 과자는 없었습니다. 들어 있는 과자가 없다는 뜻은 아닙니다.`;
+  const note = blind.length ? `${blind.map(a => a === OTHER ? '그 밖의 재료' : a).join(', ')}${seen.length ? '도 살펴야 하지만 이 숫자에 없습니다. ' : ' 알레르기는 과자 이름만 보고 알 수 없습니다. '}포장 뒷면을 봐야 합니다.` : seen.length ? '이름에 적힌 재료만 셌습니다. 실제로는 더 많을 수 있으니 포장 뒷면을 보세요.' : '';
+  return { hits: hits.length, said, rows, top, title, line, note };
+}
 export function judge(allergies, label, name = '') {
   if (!allergies.length) return { state: 'ok', why: [] };
   const named = allergies.filter(a => inName(name).includes(a));
