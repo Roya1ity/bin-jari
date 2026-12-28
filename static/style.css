@@ -31,6 +31,7 @@ header{background:var(--yellow)}.read-page header{background:none}.top{display:f
 .work{display:grid;gap:64px;padding-top:40px}.result,.pick{display:grid;gap:16px;align-content:start}
 .why li{display:grid;grid-template-columns:52px 1fr;padding:6px 0}.why .no{color:var(--no);font-weight:600}
 .act{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.act p{flex-basis:100%}.act textarea{width:100%;padding:16px;border:0;border-radius:16px;background:var(--fill)}
+.next{display:grid;gap:24px}.result h2:not(:first-child){margin-top:28px}.next li{display:grid;gap:8px}.next .done>b{color:var(--sub);font-weight:500}.next .act:empty{display:none}.src{text-decoration-color:#a39c90}.quotes .hit p:first-child{color:var(--no)}.quotes .small{margin-top:4px;font-size:14px;font-weight:400}
 .remind{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}.remind label{flex-basis:100%;font-weight:600}.remind input{min-height:48px;padding:0 16px;border:0;border-radius:24px;background:var(--fill)}
 .label div{display:grid;grid-template-columns:112px 1fr;padding:4px 0}.label dt{color:var(--sub)}
 #pick,#ours{scroll-margin-top:24px}.sets{display:flex;gap:20px;overflow-x:auto;scrollbar-width:none;margin-inline:-20px;padding-inline:20px}.sets button{flex:none;padding:0;background:none;border-radius:0;color:var(--sub);font-weight:500}.sets [aria-pressed=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 -3px var(--ink)}

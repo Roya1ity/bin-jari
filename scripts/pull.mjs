@@ -10,12 +10,19 @@ export const aiName = id => AI.find(([re]) => re.test(id))?.[1] || id;
 // 답에 딸려 온 광고 주소 줄은 AI가 한 말이 아니라서 빼고 센다
 export const words = t => t.replace(/https?:\S+/g, '').split('\n').filter(l => !/ibp=oshop/.test(l)).join('\n');
 export const WORDS = { allergy: /알레르기|알러지/, crisp: /바삭/, calorie: /칼로리|kcal/i, single: /개별\s?포장|낱개/ };
+// 알레르기라고 쓴 문장이 어떤 재료를 짚었는지. 과자 이름은 지우고 본다(「새우깡」을 새우를 짚은 것으로 세지 않게).
+const SPOKE = [['견과류', /견과/], ['갑각류', /갑각류/], ['해산물', /해산물|해물/], ['땅콩', /땅콩/], ['호두', /호두/], ['새우', /새우/], ['오징어', /오징어/], ['꽃게', /꽃게/], ['메밀', /메밀/]];
+export function spoke(text, names) {
+  const t = [...names].sort((a, b) => b.length - a.length).reduce((s, n) => s.replaceAll(n, ' '), text);
+  const lines = (t.match(/[^.!?\n]*(알레르기|알러지)[^.!?\n]*/g) || []).join('\n');
+  return SPOKE.filter(([, re]) => re.test(lines)).map(([k]) => k);
+}
 export function shape(r, slugs) {
   return r.responses.filter(a => a.status === 'ok' && a.response_text).map(a => {
     for (const e of a.entities) slugs[e.name] = e.slug;
     const t = words(a.response_text), has = Object.keys(WORDS).filter(k => WORDS[k].test(t));
     const said = has.includes('allergy') ? t.match(/[^.\n]*(알레르기|알러지)[^.\n]*/)[0].replace(/[*|#]/g, '').trim().slice(0, 140) : undefined;
-    return { week: r.week_start, q: r.question.slug, ai: aiName(a.model_id), has, said, names: [...new Set(a.entities.map(e => e.name))] };
+    return { week: r.week_start, q: r.question.slug, ai: aiName(a.model_id), has, said, spoke: said === undefined ? undefined : spoke(t, a.entities.map(e => e.name)), names: [...new Set(a.entities.map(e => e.name))] };
   });
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));

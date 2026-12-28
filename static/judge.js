@@ -17,7 +17,9 @@ export function askRoom(room, named, ais, total) {
   const title = !kids.length ? ['알레르기가 있는 자리를', '먼저 눌러 주세요'] : !seen.length ? ['우리 반 알레르기는', '과자 이름으로 못 셉니다'] : hits.length ? ['우리 반이 못 먹는 과자를', `AI 답 ${hits.length}편이 꺼냈습니다`] : ['이름에 드러난 과자는', '아직 없습니다'];
   const line = !kids.length ? `AI 답 ${total}편을 우리 반 알레르기에 맞춰 셉니다.` : !seen.length ? '' : hits.length ? `받은 답 ${total}편을 우리 반 알레르기(${seen.join(', ')})에 맞춰 세었습니다. ${seats.map(n => n + '번').join(', ')} 자리가 못 먹는 과자를 꺼낸 ${hits.length}편 중 알레르기를 말한 답은 ${said}편입니다.` : `받은 답 ${total}편에 이름만 보고 알 수 있는 ${seen.join(', ')} 과자는 없었습니다. 들어 있는 과자가 없다는 뜻은 아닙니다.`;
   const note = blind.length ? `${blind.map(a => a === OTHER ? '그 밖의 재료' : a).join(', ')}${seen.length ? '도 살펴야 하지만 이 숫자에 없습니다. ' : ' 알레르기는 과자 이름만 보고 알 수 없습니다. '}포장 뒷면을 봐야 합니다.` : seen.length ? '이름에 적힌 재료만 셌습니다. 실제로는 더 많을 수 있으니 포장 뒷면을 보세요.' : '';
-  return { hits: hits.length, said, rows, top, title, line, note };
+  // 숫자의 근거: 걸린 답을 새 것부터 다섯 편. 화면에서 그 질문의 GenRank.com 페이지로 잇는다.
+  const latest = hits.toSorted((a, b) => b.week.localeCompare(a.week) || a.ai.localeCompare(b.ai)).slice(0, 5).map(h => ({ week: h.week, ai: h.ai, q: h.q, said: h.said, names: [...new Set(h.names)].filter(bad) }));
+  return { hits: hits.length, said, rows, top, latest, title, line, note };
 }
 export function judge(allergies, label, name = '') {
   if (!allergies.length) return { state: 'ok', why: [] };
