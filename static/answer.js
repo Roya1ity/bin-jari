@@ -19,6 +19,18 @@ export async function wake(w = globalThis) {
     return !!(await clips).me;
   } catch { return false; }
 }
+// 바삭 소리는 녹음 파일 없이 그 자리에서 만든다: 아주 짧은 잡음 알갱이를 몇 개 겹친다.
+export function crunch(seed = 0, loud = 1) {
+  if (!ctx || ctx.state !== 'running') return;
+  const t0 = ctx.currentTime, n = 5 + seed % 3;
+  for (let k = 0; k < n; k++) {
+    const len = Math.floor(ctx.sampleRate * (.012 + .012 * Math.random())), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let j = 0; j < len; j++) d[j] = (Math.random() * 2 - 1) * (1 - j / len) ** 2;
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = buf;
+    f.type = 'bandpass'; f.frequency.value = 1700 + (seed * 331) % 1500 + Math.random() * 900; f.Q.value = .8; g.gain.value = loud * .55 * (1 - k / (n + 2));
+    s.connect(f).connect(g).connect(ctx.destination); s.start(t0 + k * .017 + Math.random() * .008);
+  }
+}
 export async function sound(clip, rate = 1) {
   if (!ctx || !clips || !clip) return;
   const buf = (await clips)[clip]; if (!buf || ctx.state !== 'running') return;

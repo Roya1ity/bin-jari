@@ -1,7 +1,8 @@
 import { ALLERGENS, OTHER, inName, judge, seatAll, askRoom, fillEmpty, readLabel } from './judge.js';
 import { load } from './load.js';
 import { TEXT, SAMPLE, SAMPLE_AT, parse, pending, listen } from './hear.js';
-import { turns, unsay, wake, sound } from './answer.js';
+import { turns, unsay, wake, sound, crunch } from './answer.js';
+import { COOKIE, BITE, munch } from './cookie.js';
 const $ = id => document.getElementById(id);
 const hero = { ...JSON.parse($('hero').textContent), label: null };
 let snacks = [hero], sets = [], info = null;
@@ -28,16 +29,22 @@ const TRY = { slow: async (u, o) => { await nap(8000); return fetch(u, o); }, fa
 const an = a => ({ 알류: '알류(달걀)', 조개류: '조개류(굴 · 전복 · 홍합)', [OTHER]: '그 밖(아몬드 · 캐슈넛 · 참깨 등)' })[a] || a;
 // 고른 과자가 바뀌면 위 설명의 숫자와 링크도 그 과자 것으로 바꾼다
 let greeted = false;
-const drawLead = () => { if (greeted || !hero.span) return; $('lead').lastElementChild.replaceChildren('이 과자를 꺼낸 ', el('a', { href: current.link || 'https://www.genrank.com/ko-kr/c/products-food-snacks', textContent: `AI 답 ${current.total}편` }), ` 중 알레르기를 말한 답은 ${current.said}편. ${hero.span} 측정`); };
+const nums = l => l.map(i => `${i + 1}번`).join(', ');
+const drawLead = () => { if (greeted || !hero.span) return;
+  if (passed) { const s = seatAll(room, current.label, current.name).seats, on = st => s.flatMap((x, i) => x.state === st ? [i] : []), no = on('no'), ask = on('ask'), look = on('look');
+    const line = [no.length ? `${nums(no)}은 못 먹습니다.` : '', ask.length ? `${nums(ask)}은 포장을 봐야 압니다.` : '', look.length ? `${nums(look)}은 표시에 없지만 포장을 보고 주세요.` : ''].filter(Boolean).join(' ') || '알레르기를 적은 자리가 없습니다. 자리를 눌러 적어 보세요.';
+    $('lead').replaceChildren(el('p', {}, el('b', { textContent: line })), el('p', { className: 'small' }, 'AI가 과자를 권한 ', el('a', { href: '#fact', textContent: `답 ${hero.all}편` }), ` 중 바삭하다는 말은 ${hero.crisp}편, 알레르기는 ${hero.allergy}편에 있었습니다.`)); return; }
+  $('lead').firstElementChild.replaceChildren(el('b', { textContent: '먹는 자리는 바삭, 알레르기로 못 먹는 자리는 조용합니다.' })); $('lead').lastElementChild.replaceChildren('이 과자를 꺼낸 ', el('a', { href: current.link || 'https://www.genrank.com/ko-kr/c/products-food-snacks', textContent: `AI 답 ${current.total}편` }), ` 중 알레르기를 말한 답은 ${current.said}편. ${hero.span} 측정`); };
 const save = () => { saved = room; try { localStorage.setItem(KEY, JSON.stringify(room)); } catch { $('roomnote').textContent = '이 브라우저는 저장을 막아 두어서 창을 닫으면 지워집니다.'; } };
 const saveBack = (s, label) => { s.label = label; if (label) backs[s.name] = { contains: label.contains, facility: label.facility, on: label.on }; else delete backs[s.name]; try { localStorage.setItem(BACK, JSON.stringify(backs)); } catch {} };
 const places = () => room.map(a => { for (const s of [current, ...others]) { const j = jd(s, a); if (j.state === 'ok' || j.state === 'look') return { snack: s, ...j }; } return { snack: null, ...jd(current, a) }; });
 
 function desk(i, p) {
   const a = room[i], word = !p ? '아직 안 돌림' : p.state === 'look' ? `${p.snack.name}, 표시에 없음, 포장 보고 주기` : p.snack ? (p.snack === current ? '받음' : `${p.snack.name} 받음`) : p.state === 'no' ? '못 먹음' : '포장 확인';
-  const b = el('button', { type: 'button', className: `desk ${p ? p.state : 'wait'}`, ariaLabel: `${i + 1}번 자리, ${a.length ? a.join(', ') + ' 알레르기' : '알레르기 없음'}, ${word}` });
+  const b = el('button', { type: 'button', innerHTML: COOKIE, className: `desk ${p ? p.state : 'wait'}`, ariaLabel: `${i + 1}번 자리, ${a.length ? a.join(', ') + ' 알레르기' : '알레르기 없음'}, ${word}` });
   if (p?.snack && p.snack !== current) b.classList.add('other');
   b.append(el('span', { textContent: a.length ? a[0] + (a.length > 1 ? `+${a.length - 1}` : '') : i + 1 }), ...(p && !p.snack ? [el('b', { ariaHidden: 'true', textContent: p.state === 'no' ? '✕' : '?' })] : []));
+  b.querySelector('.crumbs').setAttribute('transform', `rotate(${i * 67 % 360} 50 50)`); // 부스러기는 자리마다 다르게 흩어진다
   b.onclick = () => openKid(i);
   return el('li', {}, b);
 }
@@ -66,25 +73,33 @@ function answer(seats, quiet = false) {
 const rollcall = label => { for (const t of turns(room.map((a, i) => ({ i, ...judge(a, label, current.name) })).filter(s => s.state === 'no' || s.reason === 'facility'))) bubbles.push(setTimeout(() => { if (!mute) sound(t.clip, t.rate); }, 300 + t.at)); };
 $('mute').onclick = () => { mute = !mute; try { localStorage.setItem('binjari-mute', mute ? '1' : '0'); } catch {} drawMute(); };
 const drawMute = () => { $('mute').textContent = mute ? '소리 켜기' : '소리 끄기'; };
-// 과자가 1번 자리부터 넘어간다. 못 먹거나 모르는 자리에서 멈췄다가, 그 자리를 비우고 다음으로 간다.
+// 먹는 자리가 여기저기서 바삭거리다 멎는다. 잠깐 조용해지고, 과자가 그대로 남은 자리가 한 명씩 대답한다.
 const nap = ms => new Promise(r => setTimeout(r, ms));
+let rolling = false;
 async function pass() {
-  const me = ++run, all = places(), floor = $('desks');
+  const me = ++run, all = places(), floor = $('desks'), live = () => me === run; greeted = false;
   if (calm()) { passed = true; draw(); return; }
-  passed = false; draw(); $('lead').parentElement.classList.add('ran'); $('pass').textContent = '건너뛰기'; $('board').textContent = `${current.name}, 1번부터 돌립니다`;
-  const fly = el('i', { className: 'fly', ariaHidden: 'true' }), size = floor.children[0].offsetWidth; fly.style.cssText = `width:${size}px;height:${size}px`;
-  const lay = i => { const d = floor.children[i]; fly.style.transform = `translate(${d.offsetLeft}px,${d.offsetTop}px)`; }; lay(0); floor.parentElement.append(fly);
-  const stops = all.filter(p => !p.snack).length, rest = Math.min(1100, 5000 / (stops || 1)), step = Math.min(110, 2600 / room.length);
-  for (const [i, p] of all.entries()) {
-    const d = floor.children[i]; lay(i);
-    await nap(step); if (me !== run) return;
-    d.replaceWith(desk(i, p));
-    if (!p.snack) { $('board').replaceChildren(`${i + 1}번 ${p.why[0] || room[i][0]}`, el('br'), p.state === 'no' ? '못 먹습니다' : '포장을 봐야 압니다'); answer([{ i, state: p.state }]); await nap(rest); if (me !== run) return; floor.children[i].firstChild.classList.remove('stop'); }
+  passed = false; draw(); rolling = true; $('lead').parentElement.classList.add('ran', 'rolling'); $('pass').textContent = '건너뛰기';
+  const order = munch(all.map((p, i) => ({ i, state: p.state }))); let ate = 0;
+  $('board').replaceChildren(current.name, el('br'), order.length ? '바삭' : '조용합니다'); $('board').ariaLive = 'off'; // 세는 동안에는 화면 읽기가 숫자마다 끼어들지 않게 한다
+  await Promise.all(order.map(async ({ i, at }, k) => {
+    await nap(at);
+    for (let n = 1; n <= 3; n++) { if (!live()) return; floor.children[i].firstChild.classList.add(`bite${n}`); if (!mute) crunch(i + n, n === 1 ? .9 : .5); await nap(BITE); }
+    if (!live()) return; floor.children[i].replaceWith(desk(i, all[i])); $('board').lastChild.textContent = `바삭 ${++ate}`;
+  }));
+  if (!live()) return; $('board').ariaLive = 'polite';
+  const quiet = all.flatMap((p, i) => p.snack ? [] : [i]);
+  if (quiet.length) { await nap(900); if (!live()) return; }
+  const rest = Math.min(1000, 4500 / (quiet.length || 1));
+  for (const i of quiet) {
+    const p = all[i]; floor.children[i].replaceWith(desk(i, p));
+    $('board').replaceChildren(`${i + 1}번 ${p.why[0] || room[i][0]}`, el('br'), p.state === 'no' ? '못 먹습니다' : '포장을 봐야 압니다');
+    answer([{ i, state: p.state }]); await nap(rest); if (!live()) return;
   }
-  fly.remove(); passed = true; draw();
+  rolling = false; passed = true; draw();
 }
-const halt = () => { run++; hush(); if (ear) dropEar(true); document.querySelector('.fly')?.remove(); };
-$('pass').onclick = () => { if (document.querySelector('.fly')) { halt(); passed = true; draw(); } else { wake(); pass(); } };
+const halt = () => { run++; $('board').ariaLive = 'polite'; rolling = false; hush(); if (ear) dropEar(true); };
+$('pass').onclick = () => { if (rolling) { halt(); passed = true; draw(); } else { wake(); pass(); } };
 const why = (r, i) => r.reason === 'name' ? `과자 이름에 ${r.why.join(', ')}${/[가-힣]$/.test(r.why.at(-1)) && (r.why.at(-1).charCodeAt(r.why.at(-1).length - 1) - 0xac00) % 28 ? '이' : '가'} 적혀 있음` : r.reason === 'contains' ? `${r.why.join(', ')} 들어 있음` : r.reason === 'facility' ? `${r.why.join(', ')} 섞일 수 있음` : r.reason === 'other' ? '표시 의무가 없는 재료라 포장의 원재료를 직접 봐야 함' : r.state === 'look' ? '체크한 표시에 없음, 포장 보고 주기' : r.reason === 'nofacility' ? '들어 있다는 표시는 없음, 섞일 수 있는지는 모름' : '포장을 아직 체크하지 않음';
 
 const md = d => `${+d.slice(5, 7)}월 ${+d.slice(8)}일`;
@@ -94,7 +109,7 @@ function drawResult() {
   $('work').classList.toggle('solo', !passed);
   if (!passed) { $('lead').parentElement.classList.remove('ran'); $('board').replaceChildren(`${current.name}${ul(current.name)}`, el('br'), '반에 돌리면?'); return; }
   const rest = places().filter(p => !p.snack).length;
-  $('board').replaceChildren(others.length ? `${[current, ...others].map(s => s.name).join(', ')}` : current.name, el('br'), others.length ? (rest ? `${rest}명이 아직 비어 있습니다` : '빈자리가 없습니다') : r.no && r.ask ? `${r.no}명 못 먹고 ${r.ask}명 확인` : r.no ? `${r.no}명이 못 먹습니다` : r.ask ? `${r.ask}명 확인 필요` : kids ? '표시에는 없습니다' : '모두 받았습니다');
+  $('board').replaceChildren(others.length ? `${[current, ...others].map(s => s.name).join(', ')}` : current.name, el('br'), others.length ? (rest ? `${rest}명이 아직 비어 있습니다` : '빈자리가 없습니다') : r.no + r.ask ? `${r.no + r.ask + r.look}명이 조용합니다` : kids ? '표시에는 없습니다' : '모두 바삭');
   const list = el('ul', { className: 'why' }, ...r.seats.flatMap((s, i) => s.state === 'ok' ? [] : [el('li', { className: s.state }, el('b', { textContent: `${i + 1}번` }), el('span', { textContent: why(s) }))]));
   const src = current.label ? el('dl', { className: 'label' }, ...[['들어 있음', current.label.contains.join(', ') || '적힌 것 없음'], ['섞일 수 있음', current.label.facility === null ? '문구를 못 찾음' : current.label.facility.join(', ') || '적힌 것 없음'], ['체크한 날', md(current.label.on)]].map(([t, d]) => el('div', {}, el('dt', { textContent: t }), el('dd', { textContent: d })))) : '';
   const gen = current.link ? el('p', { className: 'small' }, ...(current === hero ? [] : [`이 과자를 꺼낸 AI 답 ${current.total}편 중 ${current.said}편만 알레르기를 말했습니다. `]), el('a', { href: current.link, textContent: `GenRank.com에서 ${current.name} 보기` })) : '';
@@ -116,7 +131,7 @@ function drawResult() {
   act.append(...steps.map(([t, how, done, kidsOf], i) => { if (i === now) kidsOf.find(k => k.tagName === 'BUTTON')?.classList.add('main'); return el('li', { className: done ? 'done' : '' }, el('b', { textContent: `${i + 1}. ${t}${done ? ', 했음' : ''}` }), ...(how ? [el('p', { className: 'small', textContent: how })] : []), el('div', { className: 'act' }, ...kidsOf)); }));
   const o = info?.named ? askRoom(room, info.named, info.ais, info.total) : null;
   const heard = o?.hits ? el('p', {}, el('a', { href: '#ours', textContent: `AI 답 ${info.total}편 중 ${o.hits}편이 우리 반이 못 먹는 과자를 꺼냈습니다` })) : '';
-  box.replaceChildren(el('h2', { textContent: current.label ? '체크한 결과' : '걸린 자리' }), list, heard, el('h2', { textContent: '이제 할 일' }), act, src, gen);
+  box.replaceChildren(el('h2', { textContent: current.label ? '체크한 결과' : '조용한 자리' }), list, room.length > kids ? el('p', { className: 'small', textContent: '알레르기를 적지 않은 자리는 먹는 것으로 셌습니다. 모르는 자리가 있으면 먼저 물어보세요.' }) : '', heard, el('h2', { textContent: '이제 할 일' }), act, src, gen);
 }
 const ul = w => { const c = w.codePointAt(w.length - 1) - 0xac00; return c >= 0 && c < 11172 ? (c % 28 ? '을' : '를') : '을(를)'; };
 const btn = (t, f, main) => el('button', { type: 'button', textContent: t, className: main ? 'main' : '', onclick: f });
@@ -269,7 +284,7 @@ function drawEar() {
   $('board').replaceChildren(...(ear.done ? [`${no}명 못 먹고`, el('br'), `${ask}명 확인`] : l.length ? [[...new Set(l.flatMap(i => seats[i].why))].join(', '), el('br'), `${l.map(num).join(', ')} ${seats[l[0]].state === 'no' ? '못 먹습니다' : '확인'}`] : ear.demo ? ['포장 뒷면을', el('br'), '읽고 있습니다'] : ['듣고 있습니다', el('br'), '읽어 주세요']));
   $('lead').hidden = true; $('heard').hidden = false; $('result').hidden = true; $('work').classList.add('solo');
   $('heard').classList.toggle('got', !!ear.text && !ear.say && !ear.demo); $('heardtext').textContent = ear.text ? `「${ear.text}」` : ear.say; $('heardnote').textContent = ear.demo ? '보기 포장입니다. 실제 과자의 표시가 아닙니다.' : ear.say && ear.text ? ear.say : TEXT.privacy;
-  $('pass').hidden = $('check').hidden = $('shot').hidden = true; $('read').classList.add('main'); $('read').textContent = ear.demo ? (ear.done ? '내 포장으로 하기' : '그만 보기') : '다 읽었습니다'; $('demo').textContent = ear.done ? '처음으로' : '그만하기'; $('demo').hidden = ear.demo && !ear.done;
+  $('pass').hidden = $('check').hidden = $('shot').hidden = true; $('read').hidden = false; $('read').classList.add('main'); $('read').textContent = ear.demo ? (ear.done ? '내 포장으로 하기' : '그만 보기') : '다 읽었습니다'; $('demo').textContent = ear.done ? '처음으로' : '그만하기'; $('demo').hidden = ear.demo && !ear.done;
 }
 // 포장 뒷면을 두 번에 나눠 본다: 「○○ 함유」, 그다음 「같은 시설에서 제조」
 let hasCut = false, notes = ['', ''], step = 1, has = new Set(), near = new Set();
@@ -343,7 +358,7 @@ $('more').onclick = () => { if (room.length < 35) { room.push([]); halt(); save(
 $('less').onclick = () => { if (room.length > 1 && !room.at(-1).length) { room.pop(); halt(); save(); draw(); } else if (room.length > 1) $('roomnote').textContent = '마지막 자리에 알레르기가 있어 빼지 않았습니다. 먼저 지워 주세요.'; };
 function draw() {
   if (ear) { drawPicks(); return drawEar(); }
-  $('lead').hidden = false; $('heard').hidden = true; $('read').textContent = '포장 읽어 주기'; $('demo').textContent = '읽는 모습 보기'; $('pass').hidden = $('check').hidden = $('shot').hidden = $('demo').hidden = false;
+  $('lead').parentElement.classList.remove('rolling'); $('lead').hidden = false; $('heard').hidden = true; $('read').textContent = '포장 읽어 주기'; $('demo').textContent = '읽는 모습 보기'; $('pass').hidden = false; $('read').hidden = $('check').hidden = $('shot').hidden = $('demo').hidden = !passed; $('board').closest('.stage').classList.toggle('idle', !passed && !saved);
   if (saved && !$('roomnote').textContent.startsWith('이 브라우저')) $('roomnote').textContent = '이 기기에 저장된 우리 반입니다. 자리를 눌러 바꾸세요.';
   $('pass').textContent = passed ? '다시 돌리기' : '과자 돌리기';
   $('pass').classList.toggle('main', !passed); $('read').classList.toggle('main', passed && !current.label);
