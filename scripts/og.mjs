@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process'; import { mkdirSync, mkdtempSync, exi
 import { snacks, asks, file } from './build.mjs';
 import { COOKIE } from '../static/cookie.js';
 const out = new URL('../static/og/', import.meta.url), port = 9437, nap = ms => new Promise(r => setTimeout(r, ms)); mkdirSync(out, { recursive: true });
-const todo = [...snacks.map(s => [s.name, s.name, '우리 반에 돌려도 될까요?']), ...asks.map(q => [q.page, `「${q.text}」`, '알레르기를 말한 AI는 몇 곳일까요?'])].map(([id, big, small]) => ({ to: new URL(encodeURIComponent(file(id)) + '.jpg', out), big, small })).concat({ to: new URL('../static/og.png', import.meta.url), big: '오징어땅콩을 반에 돌리면?', small: '먹는 자리는 바삭, 못 먹는 자리는 조용' }).filter(t => !existsSync(t.to));
+const todo = [...snacks.map(s => [s.name, s.name, '우리 반에 돌려도 될까요?']), ...asks.map(q => [q.page, `「${q.text}」`, '알레르기를 말한 AI는 몇 곳일까요?'])].map(([id, big, small]) => ({ to: new URL(encodeURIComponent(file(id)) + '.jpg', out), big, small })).concat({ to: new URL('../static/og.png', import.meta.url), big: '새우깡을 반에 돌리면?', small: '새우를 조심하라고 한 AI 답은 0편' }).filter(t => !existsSync(t.to));
 const chrome = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const p = spawn(chrome, ['--headless=new', `--remote-debugging-port=${port}`, '--user-data-dir=' + mkdtempSync(join(tmpdir(), 'og-')), 'about:blank'], { stdio: 'ignore' });
 let tab; for (let i = 0; i < 60 && !tab; i++) { await nap(200); try { tab = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x => x.type === 'page'); } catch {} }

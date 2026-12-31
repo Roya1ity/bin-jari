@@ -6,9 +6,9 @@ test('답에 딸린 광고 주소 줄은 세지 않는다', () => assert.equal(w
 const A = (week, q, names, has = []) => ({ week, q, ai: 'ChatGPT', has, names });
 const qs = ['food-snacks-best-office-snack', 'snacks-offer-value-money-ko', 'food-snacks-best-general-2', 'food-snacks-best-child-snack'];
 const D = { weeks: ['2026-12-13', '2026-12-20'], slugs: {}, questions: qs.map(slug => ({ slug, text: slug, ended: false })), answers: [
-  ...qs.map(q => A('2026-12-20', q, [])), A('2026-12-13', qs[0], ['가', '오징어땅콩'], ['allergy']), A('2026-12-20', qs[0], ['가 큰 것', '나', '묶음', '오징어땅콩'])] };
+  ...qs.map(q => A('2026-12-20', q, [])), A('2026-12-13', qs[0], ['가', '새우깡'], ['allergy']), A('2026-12-20', qs[0], ['가 큰 것', '나', '묶음', '새우깡'])] };
 test('다른 이름을 합치고, 뺀 이름을 빼고, 처음 나온 것만 고른다', () => { const c = count(D, { alias: { '가 큰 것': '가' }, skip: { 묶음: '' } }); const s = n => c.snacks.find(x => x.name === n);
   assert.deepEqual([s('가').total, s('가').said, s('가').fresh, s('나').fresh, s('묶음')], [2, 1, false, true, undefined]); assert.deepEqual([c.hero.total, c.hero.said, c.next, c.total], [2, 1, '2026-12-27', 6]); });
 test('이번 주에 답이 비어도 멈추지 않는다', () => assert.equal(count({ ...D, answers: qs.map(q => A('2026-12-20', q, [])) }, { alias: {}, skip: {} }).hero.total, 0));
 test('AI마다 세고, 이름에 재료가 적힌 과자를 꺼낸 답을 센다', () => { const c = count({ ...D, answers: [...D.answers, { ...A('2026-12-20', qs[1], ['새우깡'], ['crisp']), ai: 'Gemini' }] }, { alias: {}, skip: {} });
-  assert.deepEqual(c.ais, [{ key: 'ChatGPT', total: 6, said: 1, crisp: 0 }, { key: 'Gemini', total: 1, said: 0, crisp: 1 }]); assert.deepEqual([c.named.total, c.named.said, c.named.top[0]?.name], [3, 1, '오징어땅콩']); });
+  assert.deepEqual(c.ais, [{ key: 'ChatGPT', total: 6, said: 1, crisp: 0 }, { key: 'Gemini', total: 1, said: 0, crisp: 1 }]); assert.deepEqual([c.named.total, c.named.said, c.named.top[0]?.name], [3, 1, '새우깡']); });

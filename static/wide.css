@@ -1,0 +1,6 @@
+/* 960px부터: 왼쪽에 결과와 단추, 오른쪽에 교실. 휴대폰 규칙은 phone.css */
+.top,.wrap,.read,footer{padding-inline:32px}h1{font-size:60px;line-height:1.2}.lead{font-size:22px}
+.stage{padding:40px 0 72px}.stage .wrap{grid-template-columns:minmax(0,1fr) minmax(0,520px);grid-template-rows:auto auto 1fr auto;gap:24px 72px}#board{min-height:2.4em}.stage .seats{grid-column:2;grid-row:1/5}.go{max-width:400px}.roomhead{align-self:end;justify-content:start}#desks{gap:14px}.desk{font-size:17px}.desk b{font-size:24px}
+.work{grid-template-columns:1fr 1fr;gap:72px;padding-top:72px}.work.solo{grid-template-columns:1fr}.solo .snacks{grid-template-columns:repeat(3,1fr);column-gap:32px}.solo .state,.solo .snacks>button:not(.snack){grid-column:1/-1}.sets{margin:0;padding:0}
+.found h2{font-size:44px}.field{grid-template-columns:repeat(68,1fr);gap:5px}.two{grid-template-columns:1fr 1fr}.two h2{font-size:28px}
+#board.long{font-size:44px}

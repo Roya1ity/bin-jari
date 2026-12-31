@@ -6,7 +6,9 @@ export const SETS = [
   { id: 'fresh', label: '신상', q: 'food-snacks-best-general-2' },
   { id: 'kids', label: '아이들 간식', q: 'food-snacks-best-child-snack' },
 ];
-export const HERO = '오징어땅콩';
+export const HERO = '새우깡';
+// 이번 주 답에 안 나와도 늘 돌려 볼 수 있게 두는 과자(화면 주소도 그대로 남는다)
+const KEEP = [HERO, '오징어땅콩'];
 export function count(d, names) {
   const clean = l => [...new Set(l.filter(n => !Object.hasOwn(names.skip, n)).map(n => names.alias[n] || n))];
   const answers = d.answers.map(a => ({ ...a, names: clean(a.names) }));
@@ -20,6 +22,7 @@ export function count(d, names) {
   });
   const by = new Map();
   for (const s of sets) for (const a of s.answers) for (const n of a.names) { if (!by.has(n)) by.set(n, []); by.get(n).push({ set: s.id, ai: a.ai }); }
+  for (const n of KEEP) if (!by.has(n) && of(n).length) by.set(n, []);
   if (!by.has(HERO)) by.set(HERO, []);
   const snacks = [...by].map(([name, calls]) => ({ name, slug: slugs[name], calls, total: of(name).length, said: said(of(name)), fresh: !before.has(name) && calls.some(c => sets.find(s => s.id === c.set).week === week) }))
     .sort((a, b) => b.calls.length - a.calls.length || b.total - a.total);
@@ -31,6 +34,12 @@ export function count(d, names) {
   // 그중 이름에 적힌 바로 그 재료를 조심하라고 짚은 답. 땅콩과 호두는 「견과류」, 새우와 게는 「갑각류」라고만 써도 짚은 것으로 넣는다.
   const COVER = { 땅콩: ['땅콩', '견과류'], 호두: ['호두', '견과류'], 새우: ['새우', '갑각류', '해산물'], 오징어: ['오징어', '해산물'], 게: ['꽃게', '갑각류', '해산물'], 메밀: ['메밀'] };
   const spoken = named.filter(a => a.has.includes('allergy')).map(a => { const what = [...new Set(a.names.flatMap(inName))]; return { week: a.week, ai: a.ai, q: a.q, said: a.said, names: a.names.filter(n => inName(n).length), what, spoke: a.spoke || [], hit: what.some(w => COVER[w].some(k => a.spoke?.includes(k))) }; });
+  // 과자마다: 이름에 적힌 그 재료를 조심하라고 한 답이 몇 편인지, 그 대신 다른 재료를 조심하라고 한 답은 몇 편인지
+  const warn = Object.fromEntries([...new Set(named.flatMap(a => a.names))].filter(n => inName(n).length).map(name => {
+    const what = inName(name), l = of(name), hit = a => what.some(w => COVER[w].some(k => a.spoke?.includes(k))), off = l.filter(a => a.spoke?.length && !hit(a));
+    const best = off.toSorted((a, b) => a.said.length - b.said.length || b.week.localeCompare(a.week))[0];
+    return [name, { what, total: l.length, hit: l.filter(hit).length, off: off.length, instead: [...new Set(off.flatMap(a => a.spoke))], quote: best && { said: best.said, ai: best.ai, week: best.week, q: best.q } }];
+  }));
   const next = new Date(Date.parse(week) + 7 * 864e5).toISOString().slice(0, 10);
   return {
     slugs, week, first: d.weeks[0], weeks: d.weeks.length, next, sets, snacks,
@@ -39,6 +48,6 @@ export function count(d, names) {
     ais: tally(answers, a => a.ai), named: { total: named.length, said: said(named), spoken, hit: spoken.filter(s => s.hit).length, nuts: spoken.filter(s => !s.hit && s.spoke.includes('견과류')).length, top: top(named).filter(x => inName(x.name).length).slice(0, 5).map(x => ({ ...x, said: said(of(x.name)), what: inName(x.name) })) },
     // 반마다 다시 셀 수 있게, 이름에 재료가 적힌 과자를 꺼낸 답만 화면으로 보낸다
     namedAnswers: named.map(a => ({ week: a.week, ai: a.ai, q: a.q, names: a.names.filter(n => inName(n).length), said: a.has.includes('allergy') })),
-    hero: { name: HERO, total: of(HERO).length, said: said(of(HERO)), quotes: of(HERO).filter(a => a.said).map(a => ({ week: a.week, ai: a.ai, said: a.said, q: a.q })) },
+    warn, hero: { name: HERO, total: of(HERO).length, said: said(of(HERO)), quotes: of(HERO).filter(a => a.said).map(a => ({ week: a.week, ai: a.ai, said: a.said, q: a.q })) },
   };
 }
