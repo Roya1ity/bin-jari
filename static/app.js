@@ -128,7 +128,7 @@ function drawResult() {
   $('work').classList.toggle('solo', !passed);
   if (!passed) { $('lead').parentElement.classList.remove('ran'); $('board').replaceChildren(`${current.name}${ul(current.name)}`, el('br'), '반에 돌리면?'); return; }
   const rest = places().filter(p => !p.snack).length;
-  $('board').replaceChildren(others.length ? `${[current, ...others].map(s => s.name).join(', ')}` : current.name, el('br'), others.length ? (rest ? `${rest}명이 아직 비어 있습니다` : '빈자리가 없습니다') : r.no + r.ask ? `${r.no + r.ask + r.look}명이 조용합니다` : kids ? '표시에는 없습니다' : '모두 바삭');
+  $('board').replaceChildren(others.length ? `${[current, ...others].map(s => s.name).join(', ')}` : `${current.name} `, el('br'), others.length ? (rest ? `${rest}명이 아직 비어 있습니다` : '빈자리가 없습니다') : r.no + r.ask ? `${r.no + r.ask + r.look}명이 조용합니다` : kids ? '표시에는 없습니다' : '모두 바삭');
   const list = el('ul', { className: 'why' }, ...r.seats.flatMap((s, i) => s.state === 'ok' ? [] : [el('li', { className: s.state }, el('b', { textContent: `${i + 1}번` }), el('span', { textContent: why(s) }))]));
   const src = current.label ? el('dl', { className: 'label' }, ...[['들어 있음', current.label.contains.join(', ') || '적힌 것 없음'], ['섞일 수 있음', current.label.facility === null ? '문구를 못 찾음' : current.label.facility.join(', ') || '적힌 것 없음'], ['체크한 날', md(current.label.on)]].map(([t, d]) => el('div', {}, el('dt', { textContent: t }), el('dd', { textContent: d })))) : '';
   const gen = current.link ? el('p', { className: 'small' }, ...(current === hero ? [] : [`이 과자를 꺼낸 AI 답 ${current.total}편 중 ${current.said}편만 알레르기를 말했습니다. `]), el('a', { href: current.link, textContent: `GenRank.com에서 ${current.name} 보기` })) : '';

@@ -65,7 +65,7 @@ dialog{border:0;border-radius:24px;padding:28px 24px 24px;width:min(480px,calc(1
 @media(max-width:959px) and (max-height:700px){.go{position:sticky;bottom:0;z-index:3;background:var(--yellow);padding-block:8px}
 .wrap:has(>#heard:not([hidden])){gap:12px}.stage{padding-top:0}#board{font-size:30px}#board.long{font-size:24px}.lead{font-size:16px}.ran .wrap,.wrap.ran{gap:8px}.rolling #lead:not(.talk){display:none}.ran{gap:12px}.seats{max-width:292px}#desks{gap:8px}#heard:not([hidden])~.seats #desks{gap:8px}#heardtext{min-height:1.5em}#heardnote{min-height:0}#heard.got #heardnote{display:none}#heard:not([hidden])~.go .also{grid-column:auto;justify-content:center}#heard:not([hidden])~.go .also button{min-height:56px;padding:0 16px}}
 /* 접은 폴드처럼 넓고 짧은 화면은 한 줄에 일곱 자리 */
-@media(min-width:440px) and (max-width:959px) and (max-height:700px){.seats,#heard:not([hidden])~.seats{max-width:none}#desks{grid-template-columns:repeat(7,1fr)}.stage .wrap{gap:12px}}
+@media(min-width:440px) and (max-width:959px) and (max-height:700px){.seats,#heard:not([hidden])~.seats{max-width:none}#desks{grid-template-columns:repeat(7,1fr)}.ran:not(.rolling) #board{min-height:0}.ran:not(.rolling) #board:not(.long) br{display:none}.told{margin-top:4px}.stage .wrap{gap:12px}}
 @media(max-width:350px){.told b{font-size:22px}.also{gap:0 14px}h1{font-size:31px}.desk{font-size:13px}#desks{gap:8px}}
 @media(min-width:560px) and (max-width:959px){.seats{max-width:480px}}
 @media(prefers-reduced-motion:reduce){.desk.stop,.say,.bite1{animation:none}}
