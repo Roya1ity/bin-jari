@@ -170,7 +170,9 @@ const mail = () => letter(room, [current, ...others], toLink(location.origin + l
 // 받은 반을 내 휴대폰에 남긴다. 저장해 둔 반이 있으면 먼저 묻는다
 function keep(e) {
   if (loadRoom() && e.target.dataset.sure !== '1') { e.target.dataset.sure = '1'; e.target.textContent = '저장해 둔 반이 지워집니다. 그래도 저장'; return; }
-  const label = current.label; guest = null; history.replaceState(null, '', location.pathname); save(); if (label) saveBack(current, label); savePlan({ snack: current.name }); draw();
+  const label = current.label; guest = null; history.replaceState(null, '', location.pathname); save();
+  try { plan = JSON.parse(localStorage.getItem(PLAN)); } catch {} // 정해 둔 나눠 주는 날은 그대로 둔다
+  if (label) saveBack(current, label); savePlan({ snack: current.name }); draw();
 }
 // 휴대폰에서는 보내기 창을 열어 카카오톡이나 문자로 바로 보낸다. 없는 기기에서는 복사만 나온다.
 async function share() { try { await navigator.share({ text: mail() }); } catch (e) { if (e.name !== 'AbortError') copy({ target: [...document.querySelectorAll('.next button')].find(b => b.textContent === '글과 주소 복사') }); } }
